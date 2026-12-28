@@ -1,0 +1,68 @@
+import asyncio
+import logging
+from contextlib import asynccontextmanager, suppress
+
+from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+
+from app.agents.llm import ClaudeModel
+from app.api import voice
+from app.api.deps import DbSession
+from app.api.v1 import auth, business, calls, customers, live
+from app.core.config import get_settings
+from app.core.errors import register_error_handlers
+from app.workers.jobs import BackgroundTasks, run_forever
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.llm = ClaudeModel()
+    app.state.background = BackgroundTasks()
+    jobs = asyncio.create_task(run_forever()) if get_settings().run_background_jobs else None
+    yield
+    if jobs:
+        jobs.cancel()
+        with suppress(asyncio.CancelledError):
+            await jobs
+    await app.state.background.drain()
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    logging.basicConfig(
+        level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    )
+    app = FastAPI(
+        title="SautiDesk AI",
+        version="0.1.0",
+        description="The shared backend for the web dashboard, Android app and phone agent.",
+        lifespan=lifespan,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_methods=["*"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+    register_error_handlers(app)
+
+    v1 = APIRouter(prefix="/api/v1")
+    for module in (auth, business, customers, calls, live):
+        v1.include_router(module.router)
+    app.include_router(v1)
+    app.include_router(voice.router)
+
+    @app.get("/health", tags=["health"])
+    async def health():
+        return {"status": "ok"}
+
+    @app.get("/ready", tags=["health"])
+    async def ready(session: DbSession):
+        await session.execute(text("SELECT 1"))
+        return {"status": "ok"}
+
+    return app
+
+
+app = create_app()
