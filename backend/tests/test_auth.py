@@ -5,6 +5,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from app.core.config import DEV_JWT_SECRET, Settings, get_settings
+from app.core.ratelimit import auth_limiter
 from app.integrations import firebase
 from tests.conftest import client_for, register
 
@@ -152,3 +153,34 @@ def test_unsafe_production_settings_are_refused():
         with pytest.raises(ValueError) as error:
             Settings(**{**good, **bad})
         assert "input_value" not in str(error.value)
+
+
+def test_database_addresses_from_hosting_services_are_accepted():
+    def url(value: str) -> str:
+        return Settings(_env_file=None, database_url=value).database_url
+
+    assert url("postgres://u:p@db/x") == "postgresql+asyncpg://u:p@db/x"
+    assert (
+        url("postgresql://u:p-pooler.@ep-a-pooler.us-east-1.aws.neon.tech/x")
+        == "postgresql+asyncpg://u:p-pooler.@ep-a.us-east-1.aws.neon.tech/x"
+    )
+    assert (
+        url("postgresql://u:p@ep-a.neon.tech/x?sslmode=require&channel_binding=require")
+        == "postgresql+asyncpg://u:p@ep-a.neon.tech/x?ssl=require"
+    )
+
+
+async def test_the_sign_in_limit_trusts_the_header_only_when_set(anonymous, monkeypatch):
+    async def attempts() -> list[int]:
+        auth_limiter.hits.clear()
+        body = {"email": "nobody@example.com", "password": "wrong-password"}
+        return [
+            (
+                await anonymous.post("/api/v1/auth/login", json=body, headers={"X-Visitor": str(i)})
+            ).status_code
+            for i in range(11)
+        ]
+
+    assert (await attempts())[-1] == 429  # Made-up addresses do not help.
+    monkeypatch.setattr(get_settings(), "client_ip_header", "X-Visitor")
+    assert set(await attempts()) == {401}

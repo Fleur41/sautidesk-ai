@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +7,12 @@ plugins {
 
 val debugApiUrl = providers.gradleProperty("sautidesk.debugApiUrl").get()
 val releaseApiUrl = providers.gradleProperty("sautidesk.releaseApiUrl").getOrElse("")
+
+// Your signing key, see README.md. Without this file the release build is unsigned.
+val signing = Properties().apply {
+    providers.fileContents(rootProject.layout.projectDirectory.file("keystore.properties")).asText.orNull
+        ?.let { load(it.reader()) }
+}
 
 android {
     namespace = "com.sautidesk.app"
@@ -16,10 +24,20 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
+    signingConfigs {
+        if (signing.isNotEmpty()) create("release") {
+            fun value(name: String) = checkNotNull(signing.getProperty(name)) { "keystore.properties has no $name." }
+            storeFile = rootProject.file(value("storeFile"))
+            storePassword = value("storePassword")
+            keyAlias = value("keyAlias")
+            keyPassword = value("keyPassword")
+        }
+    }
     buildTypes {
         debug { buildConfigField("String", "API_URL", "\"$debugApiUrl\"") }
         release {
             buildConfigField("String", "API_URL", "\"$releaseApiUrl\"")
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

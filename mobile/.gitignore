@@ -1,0 +1,4 @@
+# The signing key and its passwords
+keystore.properties
+*.jks
+*.keystore

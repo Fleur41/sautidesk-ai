@@ -1,6 +1,8 @@
 /** The API client: sends the access token, and renews it once when it has expired. */
 
-const ROOT = `${(import.meta.env.VITE_API_URL ?? 'http://localhost:8000').replace(/\/+$/, '')}/api/v1`
+// Empty means that the backend also serves this page.
+const SERVER = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000') || location.origin
+const ROOT = `${SERVER.replace(/\/+$/, '')}/api/v1`
 const STORAGE_KEY = 'sautidesk.session'
 
 export type Tokens = { access_token: string; refresh_token: string }

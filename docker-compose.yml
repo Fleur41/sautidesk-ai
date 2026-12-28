@@ -13,7 +13,7 @@ services:
       retries: 10
 
   backend:
-    build: ./backend
+    build: .
     env_file: ./backend/.env
     environment:
       DATABASE_URL: postgresql://sautidesk:sautidesk@postgres:5432/sautidesk

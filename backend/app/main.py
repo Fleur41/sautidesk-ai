@@ -11,6 +11,7 @@ from app.agents.llm import ClaudeModel
 from app.api import voice
 from app.api.deps import DbSession
 from app.api.v1 import auth, business, calls, customers, live
+from app.api.website import Website
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.workers.jobs import BackgroundTasks, run_forever
@@ -68,6 +69,8 @@ def create_app() -> FastAPI:
         await session.execute(text("SELECT 1"))
         return {"status": "ok"}
 
+    if settings.web_dir:  # Last, because it answers every address that is left.
+        app.mount("/", Website(directory=settings.web_dir, html=True))
     return app
 
 

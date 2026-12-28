@@ -38,7 +38,8 @@ on a Mac.
 ./gradlew :app:assembleRelease -Psautidesk.releaseApiUrl=https://your-server
 ```
 
-The release APK is unsigned until signing is set up.
+The release APK is unsigned without a `keystore.properties` file. See step 7 of
+[docs/HANDOVER.md](../docs/HANDOVER.md).
 
 ## Modules
 

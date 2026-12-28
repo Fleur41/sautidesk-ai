@@ -83,7 +83,8 @@ python -m scripts.simulate_call --to +14155550100
 3. On your Twilio number, set both to HTTP POST:
    - A call comes in: `<PUBLIC_BASE_URL>/voice/incoming`
    - Call status changes: `<PUBLIC_BASE_URL>/voice/status`
-4. Run the seed command again with your number in `TWILIO_PHONE_NUMBER`, then call it.
+4. Run the seed command again with your number in `TWILIO_PHONE_NUMBER`, then call it. Add
+   `OWNER_EMAIL` to link the number to another business than the demo clinic.
 
 | What happens | Likely cause |
 | --- | --- |
@@ -95,10 +96,14 @@ python -m scripts.simulate_call --to +14155550100
 
 ## Deploy
 
-Build `backend/Dockerfile`. It applies migrations on start and listens on `$PORT`.
+[docs/HANDOVER.md](../docs/HANDOVER.md) puts everything online for free, step by step. For another
+host, build the `Dockerfile` in the repository root. The image serves the web dashboard too, applies
+migrations on start and listens on `$PORT`.
 
 - Set `ENVIRONMENT=production`. The server then refuses to start with a weak `JWT_SECRET`, without
   https, with signature checks turned off, or without a usable model.
 - Set `TRANSCRIPT_RETENTION_DAYS` before real customers call.
 - Run **one** instance. Live updates and rate limits are held in memory.
-- Set `FORWARDED_ALLOW_IPS` to your proxy's address. Otherwise all users share one sign-in limit.
+- Set `CLIENT_IP_HEADER` to the header in which your host puts the visitor's address. Otherwise all
+  users share one sign-in limit. Only name a header that your host always overwrites.
+- With `DEMO_PASSWORD` or `TWILIO_PHONE_NUMBER` set, the seed command runs on every start.

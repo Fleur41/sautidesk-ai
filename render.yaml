@@ -1,0 +1,38 @@
+# Deploys everything as one free service on Render. The steps are in docs/HANDOVER.md.
+services:
+  - type: web
+    name: sautidesk
+    runtime: docker
+    plan: free
+    region: virginia # Near Twilio's default region, which keeps replies quick.
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP # Render's network sets it on every request.
+      - key: TRANSCRIPT_RETENTION_DAYS
+        value: "30"
+      - key: LLM_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai
+      - key: LLM_MODEL
+        value: gemini-3.5-flash-lite
+      - key: LLM_REASONING_EFFORT
+        value: low
+      # Render asks for these. They are never stored in the repository.
+      - key: LLM_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_PHONE_NUMBER
+        sync: false
+      - key: OWNER_EMAIL
+        sync: false
+      - key: DEMO_PASSWORD
+        sync: false

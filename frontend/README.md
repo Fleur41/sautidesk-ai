@@ -44,7 +44,10 @@ npm run build             # also checks the types; the site is written to dist/
 
 ## Deploy
 
-Set `VITE_API_URL` before building, then host `dist/` as a static site. Send unknown paths to
+The repository's `Dockerfile` builds this site and lets the backend serve it, so there is nothing to set.
+See [docs/HANDOVER.md](../docs/HANDOVER.md).
+
+To host it separately, set `VITE_API_URL` before building, then host `dist/` as a static site. Send unknown paths to
 `index.html`, and add the site's address to the backend's `CORS_ORIGINS`.
 
 ## How it is organised

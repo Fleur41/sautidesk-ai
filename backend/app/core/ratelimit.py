@@ -3,7 +3,15 @@ from collections import defaultdict, deque
 
 from fastapi import Request
 
+from app.core.config import get_settings
 from app.core.errors import RateLimitedError
+
+
+def client_address(request: Request) -> str:
+    header = get_settings().client_ip_header
+    if header and (address := request.headers.get(header)):
+        return address
+    return request.client.host if request.client else "unknown"
 
 
 class RateLimiter:
@@ -20,7 +28,7 @@ class RateLimiter:
             self.hits = defaultdict(
                 deque, {k: v for k, v in self.hits.items() if v and v[-1] > now - self.window}
             )
-        hits = self.hits[request.client.host if request.client else "unknown"]
+        hits = self.hits[client_address(request)]
         while hits and hits[0] <= now - self.window:
             hits.popleft()
         if len(hits) >= self.limit:

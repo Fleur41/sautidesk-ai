@@ -1,0 +1,13 @@
+# Only what the image needs. Secrets and local files stay out.
+*
+!backend
+!frontend
+**/.env
+**/.env.*
+**/.venv
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+backend/tests
