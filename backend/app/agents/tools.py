@@ -6,11 +6,19 @@ import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
-from typing import Literal
+from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 from anthropic import transform_schema
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, TypeAdapter, ValidationError
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    EmailStr,
+    Field,
+    TypeAdapter,
+    ValidationError,
+)
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.errors import AppError, NotFoundError
@@ -22,6 +30,9 @@ from app.services.customers import CustomerService
 from app.services.notifications import notify
 
 logger = logging.getLogger(__name__)
+
+
+CHANGES = {"book_appointment": "book", "move_appointment": "move", "cancel_appointment": "cancel"}
 
 
 @dataclass
@@ -36,8 +47,24 @@ class ToolContext:
     languages: tuple[str, ...] = ("en", "sw")
     turn: int = 0  # Goes up each time the caller speaks.
     next_step: Literal["transfer", "hang_up"] | None = None
+    # Booking changes saved in this call, and whether the latest one asked for is still unsaved.
+    saved: set[str] = field(default_factory=set)
+    unsaved: bool = False
     _proposal: tuple | None = field(default=None, repr=False)
     _proposed_on: int = -1
+
+    def can_claim(self) -> set[str]:
+        """The changes the agent may truthfully tell the caller about."""
+        return set() if self.unsaved else self.saved
+
+    def track(self, tool: str, result: dict) -> None:
+        if tool in CHANGES:
+            self.unsaved = result.get("status") != "done"
+            if not self.unsaved:
+                self.saved.add(CHANGES[tool])
+        elif result.get("upcoming"):
+            self.unsaved = False
+            self.saved.add("book")  # They do have a booking, from an earlier call.
 
     def confirmed(self, *action: object) -> bool:
         """True once the caller has spoken since this exact action was first proposed.
@@ -57,6 +84,15 @@ class Args(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+def blank_to_none(value: object) -> object:
+    """Smaller models write the word "null" where they should send an actual null."""
+    is_blank = isinstance(value, str) and value.strip().lower() in ("", "null", "none")
+    return None if is_blank else value
+
+
+OptionalText = Annotated[str | None, BeforeValidator(blank_to_none)]
+
+
 class CheckAvailability(Args):
     service: str = Field(description="Service name as listed in the business details")
     day: str = Field(description="Date as YYYY-MM-DD")
@@ -66,7 +102,7 @@ class BookAppointment(Args):
     service: str = Field(description="Service name as listed in the business details")
     starts_at: str = Field(description="Local start time as YYYY-MM-DDTHH:MM")
     customer_name: str
-    phone: str | None = Field(
+    phone: OptionalText = Field(
         description="Only if the caller's number is hidden or they gave another one, else null"
     )
 
@@ -85,9 +121,9 @@ class CancelAppointment(Args):
 
 
 class SaveCustomerDetails(Args):
-    name: str | None
-    email: str | None
-    note: str | None = Field(description="Something the business should remember, else null")
+    name: OptionalText
+    email: OptionalText
+    note: OptionalText = Field(description="Something the business should remember, else null")
 
 
 class SwitchLanguage(Args):
@@ -393,7 +429,9 @@ async def run_tool(ctx: ToolContext, name: str, raw: object) -> dict:
         args = tool.args.model_validate(raw)
     except ValidationError as exc:
         fields = ", ".join(".".join(map(str, e["loc"])) for e in exc.errors())
-        return {"error": "invalid_arguments", "message": f"Check these fields: {fields}"}
+        result = {"error": "invalid_arguments", "message": f"Check these fields: {fields}"}
+        ctx.track(name, result)
+        return result
 
     try:
         async with ctx.sessions() as session:
@@ -406,6 +444,7 @@ async def run_tool(ctx: ToolContext, name: str, raw: object) -> dict:
         logger.exception("Tool %s failed on call %s", name, ctx.call_id)
         result = {"error": "internal", "message": "That did not work. Nothing was changed."}
 
+    ctx.track(name, result)
     if result.get("status") != "confirmation_required":  # A proposal is not an action yet.
         try:
             async with ctx.sessions() as session:

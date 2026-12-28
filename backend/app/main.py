@@ -6,6 +6,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
+from app.agents.chat_model import ChatModel
 from app.agents.llm import ClaudeModel
 from app.api import voice
 from app.api.deps import DbSession
@@ -17,7 +18,8 @@ from app.workers.jobs import BackgroundTasks, run_forever
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.llm = ClaudeModel()
+    use_claude = get_settings().llm_provider == "anthropic"
+    app.state.llm = ClaudeModel() if use_claude else ChatModel()
     app.state.background = BackgroundTasks()
     jobs = asyncio.create_task(run_forever()) if get_settings().run_background_jobs else None
     yield

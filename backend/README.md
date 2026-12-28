@@ -19,6 +19,29 @@ uvicorn app.main:app --reload
 
 API documentation: http://localhost:8000/docs
 
+## Choose a model
+
+The default is free, runs on your own computer and needs no key. Install [Ollama](https://ollama.com)
+and, with it running:
+
+```bash
+ollama pull qwen3:8b                  # about 5 GB
+ollama create sautidesk -f Modelfile
+```
+
+Any service with an OpenAI-style API also works. Set these in `.env` and restart the server:
+
+| Service | `LLM_BASE_URL` | Key from |
+| --- | --- | --- |
+| Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | https://aistudio.google.com/apikey |
+| Groq | `https://api.groq.com/openai/v1` | https://console.groq.com/keys |
+
+Put the key in `LLM_API_KEY` and a model with tool calling in `LLM_MODEL`. If it answers 400, leave
+`LLM_REASONING_EFFORT` empty. Free allowances are small and each reply uses one or more requests.
+A deployed server cannot reach Ollama on your computer, so it needs one of these.
+
+`LLM_PROVIDER=anthropic` with `ANTHROPIC_API_KEY` uses Claude, which is paid.
+
 ## Test it
 
 ```bash
@@ -31,7 +54,7 @@ model are stand-ins, so they do not cover speech quality, reply speed or how wel
 
 ## Talk to the agent without a phone
 
-With the server running and a model key in `.env`:
+With the server and the model running:
 
 ```bash
 python -m scripts.simulate_call --to +14155550100

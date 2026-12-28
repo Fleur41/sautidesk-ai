@@ -1,9 +1,9 @@
-"""Talk to the agent by typing, without Twilio. The server must be running with a model key set.
+"""Talk to the agent by typing, without Twilio. The server and its model must be running.
 
     python -m scripts.simulate_call --to +14155550100
 
 It plays Twilio's part of the protocol, so everything except speech is the real thing. Type what
-the caller says, "/1" or "/2" to press a key, and Ctrl-D to hang up. This uses paid model tokens.
+the caller says, "/1" or "/2" to press a key, and Ctrl-D to hang up. Paid models are charged.
 """
 
 import argparse

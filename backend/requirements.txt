@@ -8,6 +8,7 @@ SQLAlchemy[asyncio]==2.1.10
 asyncpg==0.32.0
 alembic==1.20.1
 anthropic==2.25.0
+httpx==0.28.1
 twilio==9.14.1
 PyJWT[crypto]==2.15.1
 argon2-cffi==25.1.0

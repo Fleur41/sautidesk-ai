@@ -1,0 +1,5 @@
+# The free local model: ollama create sautidesk -f Modelfile
+FROM qwen3:8b
+# Ollama's default window can be too small for the prompt and tools, and it drops text silently.
+PARAMETER num_ctx 16384
+PARAMETER temperature 0.3

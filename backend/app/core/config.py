@@ -30,6 +30,14 @@ class Settings(BaseSettings):
     twilio_auth_token: SecretStr = SecretStr("")
     twilio_validate_signatures: bool = True
 
+    # "chat" is any OpenAI-style service. The defaults are a free local model run by Ollama.
+    llm_provider: Literal["chat", "anthropic"] = "chat"
+    llm_base_url: str = "http://localhost:11434/v1"
+    llm_api_key: SecretStr = SecretStr("")
+    llm_model: str = "sautidesk"
+    llm_reasoning_effort: str = "none"  # Empty leaves it out, for services that reject it.
+
+    # Used only when llm_provider is "anthropic".
     anthropic_api_key: SecretStr = SecretStr("")
     agent_model: str = "claude-opus-5-6"
     agent_effort: Literal["low", "medium", "high"] = "low"
