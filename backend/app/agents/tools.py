@@ -90,7 +90,14 @@ def blank_to_none(value: object) -> object:
     return None if is_blank else value
 
 
+def without_placeholder(value: object) -> object:
+    """They also write "<caller's phone number>". With no digits it is not a number, so the call's
+    own number is used, or the caller is asked if that is hidden."""
+    return value if isinstance(value, str) and any(map(str.isdigit, value)) else None
+
+
 OptionalText = Annotated[str | None, BeforeValidator(blank_to_none)]
+OptionalPhone = Annotated[str | None, BeforeValidator(without_placeholder)]
 
 
 class CheckAvailability(Args):
@@ -102,7 +109,7 @@ class BookAppointment(Args):
     service: str = Field(description="Service name as listed in the business details")
     starts_at: str = Field(description="Local start time as YYYY-MM-DDTHH:MM")
     customer_name: str
-    phone: OptionalText = Field(
+    phone: OptionalPhone = Field(
         description="Only if the caller's number is hidden or they gave another one, else null"
     )
 
@@ -220,6 +227,8 @@ async def book_appointment(
             "service": service.name,
             "starts_at": f"{starts_at:%A %d %B %Y, %H:%M}",
             "customer_name": name,
+            "next": "Read these details back and ask if they are right. You already have the phone "
+            "number, so do not ask for it. After a yes, call book_appointment again.",
         }
     if phone:
         customer = await customers.get_or_create(phone)
@@ -238,7 +247,9 @@ async def book_appointment(
         call_id=ctx.call_id,
         notes=notes,
     )
-    return {"status": "done", "appointment": describe(appointment, booking.tz)}
+    booked = describe(appointment, booking.tz)
+    del booked["appointment_id"]  # The model reads it aloud. find_my_appointments has it.
+    return {"status": "done", "appointment": booked}
 
 
 async def find_my_appointments(

@@ -277,6 +277,16 @@ async def test_false_confirmation_is_never_spoken(server, owner, clinic):
     assert (await owner.get("/appointments")).json()["total"] == 1
 
 
+async def test_an_empty_reply_is_asked_for_again(server, owner, clinic):
+    app.state.llm = model = ScriptedModel(say(""), say("We open at eight."), say(""), say(""))
+    async with call(server) as phone:
+        await phone.speak("When do you open?")
+        assert await phone.hear() == "We open at eight."
+        assert model.requests[0] == model.requests[1]
+        await phone.speak("And on Sunday?")
+        assert "didn't catch that" in await phone.hear()  # Only one more try per turn.
+
+
 async def test_caller_only_reaches_their_own_appointments(server, owner, clinic):
     other = await owner.post(
         "/appointments",

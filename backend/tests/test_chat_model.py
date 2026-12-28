@@ -107,7 +107,17 @@ async def test_summary():
     assert result is not None and result.outcome == "booked"
 
 
-@pytest.mark.parametrize("sent, kept", [("null", None), ("", None), ("0712 345 678",) * 2])
-def test_the_word_null_is_not_a_phone_number(sent, kept):
+@pytest.mark.parametrize(
+    "sent, kept",
+    [
+        (None, None),
+        ("null", None),
+        ("", None),
+        ("<caller's phone number>", None),
+        ("0712 345 678", "0712 345 678"),
+        ("12", "12"),  # Wrong, but the caller gave it: the booking rules reject it and say why.
+    ],
+)
+def test_placeholder_text_is_not_a_phone_number(sent, kept):
     args = {"service": "Massage", "starts_at": "2027-01-04T10:00", "customer_name": "Alex"}
     assert BookAppointment.model_validate(args | {"phone": sent}).phone == kept

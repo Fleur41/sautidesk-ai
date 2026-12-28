@@ -174,7 +174,7 @@ class CallSession:
             self._closing = asyncio.create_task(self._hang_up_after(text))
 
     async def _run_model(self) -> None:
-        said_anything = False
+        said_anything = retried = False
         spoken_last = ""
         for _ in range(MAX_STEPS):
             spoken = held = ""
@@ -228,6 +228,12 @@ class CallSession:
                 if self.ctx.next_step == "hang_up":
                     self._closing = asyncio.create_task(self._hang_up_after(spoken_last))
                     return
+                continue
+
+            if not reply.content and not retried:
+                # Smaller models sometimes answer with nothing at all. Ask once more.
+                logger.warning("Empty reply on %s, asking again", self.ctx.call_id)
+                retried = True
                 continue
 
             if reply.stop_reason == "end_turn" and reply.content:
