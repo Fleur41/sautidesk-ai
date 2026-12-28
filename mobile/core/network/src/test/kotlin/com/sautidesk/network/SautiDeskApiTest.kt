@@ -1,12 +1,18 @@
 package com.sautidesk.network
 
+import java.time.Instant
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,6 +32,8 @@ class SautiDeskApiTest {
     private val server = MockWebServer()
     @Volatile private var refreshes = 0
     @Volatile private var refreshStatus = 200
+    @Volatile private var query: String? = null
+    @Volatile private var body: String? = null
 
     @Before fun start() {
         server.dispatcher = object : Dispatcher() {
@@ -34,6 +42,16 @@ class SautiDeskApiTest {
                 "/api/v1/auth/refresh" -> {
                     refreshes++
                     if (refreshStatus == 200) tokens("fresh") else error(refreshStatus, "Session ended")
+                }
+                "/api/v1/live" -> MockResponse.Builder().webSocketUpgrade(LiveServer).build()
+                "/api/v1/calls" -> {
+                    query = request.url.encodedQuery
+                    val page = request.url.queryParameter("page")!!.toInt()
+                    MockResponse(body = """{"items":[${CALL.replace("ID", "c$page")}],"total":3,"page":$page,"page_size":1}""")
+                }
+                "/api/v1/appointments/a1" -> {
+                    body = request.body?.utf8()
+                    MockResponse(code = 422, body = REFUSED)
                 }
                 "/api/v1/auth/logout" -> error(503, "Busy")
                 else -> if (request.headers["Authorization"] == "Bearer fresh") {
@@ -95,4 +113,51 @@ class SautiDeskApiTest {
         assertEquals("offline", failure { api.me() }.code)
         assertTrue(api.signedIn.value)
     }
+
+    @Test fun `lists send only the filters in use and join their pages`() = runBlocking {
+        val api = api(MemoryStore(Tokens("fresh", "r1")))
+        val pages = firstPages(2) { api.calls(it, "a&b", listOf("missed", "failed")) }
+        assertEquals(listOf("c1", "c2"), pages.items.map { it.id })
+        assertTrue(pages.hasMore)
+        assertEquals("page=2&q=a%26b&status=missed&status=failed", query)
+        assertEquals(Instant.parse("2026-12-29T05:00:00Z"), pages.items[0].startedAt)
+        api.calls()
+        assertEquals("page=1", query)
+    }
+
+    @Test fun `a change sends only what changed and explains a refused field`() = runBlocking {
+        val api = api(MemoryStore(Tokens("fresh", "r1")))
+        val change = AppointmentChange(Instant.parse("2026-12-28T10:00:00.123456Z"), notes = "")
+        assertEquals("Too long.", failure { api.changeAppointment("a1", change) }.message)
+        assertEquals("""{"expected_updated_at":"2026-12-28T10:00:00.123456Z","notes":""}""", body)
+    }
+
+    @Test fun `live events renew an expired token and carry on`() = runBlocking {
+        val api = api(MemoryStore(Tokens("old", "r1")))
+        val events = withTimeout(10_000) { api.events.take(3).toList() }
+        assertEquals(1, refreshes)
+        assertEquals(LiveEvent.Connected, events[0])
+        assertEquals("Hello", (events[1] as LiveEvent.Message).message.text)
+        assertEquals(LiveEvent.CallChanged("c1"), events[2])
+    }
+}
+
+private const val CALL =
+    """{"id":"ID","from_number":"+1","status":"missed","started_at":"2026-12-29T08:00:00+03:00","customer":null}"""
+private const val REFUSED =
+    """{"error":{"code":"validation_error","message":"Invalid.","details":[{"field":"notes","message":"Value error, Too long."}]}}"""
+
+private object LiveServer : WebSocketListener() {
+    override fun onMessage(webSocket: WebSocket, text: String) {
+        if (text != """{"token":"fresh"}""") {
+            webSocket.close(4401, null)
+            return
+        }
+        webSocket.send("""{"type":"ready","data":{}}""")
+        webSocket.send("""{"type":"ping","data":{}}""")
+        webSocket.send("""{"type":"call.message","data":{"call_id":"c1","id":7,"role":"agent","text":"Hello","interrupted":false}}""")
+        webSocket.send("""{"type":"call.updated","data":{"id":"c1"}}""")
+    }
+
+    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
 }

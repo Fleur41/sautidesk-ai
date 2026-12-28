@@ -1,43 +1,36 @@
 package com.sautidesk.dashboard
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sautidesk.designsystem.PrimaryButton
+import com.sautidesk.designsystem.CollectWhileVisible
+import com.sautidesk.designsystem.ErrorCard
+import com.sautidesk.designsystem.RowCard
 import com.sautidesk.designsystem.SautiCard
 import com.sautidesk.designsystem.SautiColors
 import com.sautidesk.designsystem.ScreenHeader
+import com.sautidesk.designsystem.ScreenList
+import com.sautidesk.designsystem.SectionTitle
 import com.sautidesk.designsystem.StatusPill
+import com.sautidesk.designsystem.label
 import com.sautidesk.network.ApiException
 import com.sautidesk.network.Call
 import com.sautidesk.network.Dashboard
+import com.sautidesk.network.LiveEvent
 import com.sautidesk.network.Metric
 import com.sautidesk.network.SautiDeskApi
 import com.sautidesk.network.User
@@ -61,9 +54,10 @@ class DashboardViewModel(private val api: SautiDeskApi) : ViewModel() {
     val state: StateFlow<DashboardState> = _state.asStateFlow()
     private var job: Job? = null
 
-    fun load() {
-        if (job?.isActive == true) return
-        _state.update { it.copy(loading = true, error = null) }
+    /** [quiet] is for updates the user did not ask for, so no spinner appears. */
+    fun load(quiet: Boolean = false) {
+        job?.cancel()
+        _state.update { it.copy(loading = !quiet || it.data == null, error = null) }
         job = viewModelScope.launch {
             try {
                 val user = api.me()
@@ -84,47 +78,32 @@ class DashboardViewModel(private val api: SautiDeskApi) : ViewModel() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DashboardScreen(api: SautiDeskApi) {
+fun DashboardScreen(api: SautiDeskApi, onOpenCall: (id: String) -> Unit) {
     val model = viewModel { DashboardViewModel(api) }
     val state by model.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(model) {
-        model.load()
+        model.load(quiet = true)
         onPauseOrDispose {}
     }
-    PullToRefreshBox(state.loading, model::load, Modifier.fillMaxSize().safeDrawingPadding()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(
-                Modifier.widthIn(max = 640.dp).fillMaxSize(),
-                contentPadding = PaddingValues(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                item {
-                    val name = state.user?.fullName?.substringBefore(' ')
-                    ScreenHeader(
-                        listOfNotNull(greeting(LocalTime.now().hour), name).joinToString(", "),
-                        "Here's what's happening with your business today.",
-                    )
-                }
-                state.error?.let { message ->
-                    item {
-                        SautiCard(Modifier.fillMaxWidth()) {
-                            Text(message, color = MaterialTheme.colorScheme.error)
-                            PrimaryButton("Try again", model::load)
-                        }
-                    }
-                }
-                state.data?.let { dashboard(it) }
-                item {
-                    TextButton(model::signOut, Modifier.fillMaxWidth()) { Text("Sign out on all devices") }
-                }
-            }
+    CollectWhileVisible(api.events) { if (it !is LiveEvent.Message) model.load(quiet = true) }
+    ScreenList(state.loading, { model.load() }) {
+        item {
+            val name = state.user?.fullName?.substringBefore(' ')
+            ScreenHeader(
+                listOfNotNull(greeting(LocalTime.now().hour), name).joinToString(", "),
+                "Here's what's happening with your business today.",
+            )
+        }
+        state.error?.let { message -> item { ErrorCard(message, { model.load() }) } }
+        state.data?.let { dashboard(it, onOpenCall) }
+        item {
+            TextButton(model::signOut, Modifier.fillMaxWidth()) { Text("Sign out on all devices") }
         }
     }
 }
 
-private fun LazyListScope.dashboard(data: Dashboard) {
+private fun LazyListScope.dashboard(data: Dashboard, onOpenCall: (String) -> Unit) {
     item {
         SautiCard(Modifier.fillMaxWidth(), SautiColors.TealDeep) {
             Text("AI RECEPTIONIST", style = MaterialTheme.typography.labelMedium)
@@ -154,21 +133,14 @@ private fun LazyListScope.dashboard(data: Dashboard) {
     }
     if (data.liveCalls.isNotEmpty()) {
         item { SectionTitle("Live now") }
-        items(data.liveCalls, { "live-${it.id}" }) { CallCard(it, live = true) }
+        items(data.liveCalls, { "live-${it.id}" }) { CallCard(it, onOpenCall) }
     }
     item { SectionTitle("Recent calls") }
     if (data.recentCalls.isEmpty()) {
         item { Text("Calls will appear here after your first one.", color = SautiColors.Muted) }
     }
-    items(data.recentCalls, { it.id }) { CallCard(it, live = false) }
+    items(data.recentCalls, { it.id }) { CallCard(it, onOpenCall) }
 }
-
-@Composable
-private fun SectionTitle(text: String) = Text(
-    text,
-    Modifier.padding(top = 10.dp).semantics { heading() },
-    style = MaterialTheme.typography.titleMedium,
-)
 
 @Composable
 private fun MetricCard(label: String, metric: Metric, modifier: Modifier) = SautiCard(modifier) {
@@ -178,30 +150,13 @@ private fun MetricCard(label: String, metric: Metric, modifier: Modifier) = Saut
 }
 
 @Composable
-private fun CallCard(call: Call, live: Boolean) = SautiCard(Modifier.fillMaxWidth()) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            call.customer?.name?.ifBlank { null } ?: call.fromNumber,
-            Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleMedium,
-        )
-        StatusPill(if (live) "LIVE" else label(call.outcome ?: call.status), active = live)
-    }
-    call.summary?.let {
-        Text(
-            it,
-            color = SautiColors.Muted,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-}
-
-/** "question_answered" becomes "Question answered". */
-private fun label(code: String) = code.replace('_', ' ').replaceFirstChar(Char::uppercase)
+private fun CallCard(call: Call, onOpen: (String) -> Unit) = RowCard(
+    call.callerName,
+    if (call.isLive) "LIVE" else label(call.outcome ?: call.status),
+    active = call.isLive,
+    text = call.summary,
+    footer = null,
+) { onOpen(call.id) }
 
 private fun greeting(hour: Int) = when (hour) {
     in 5..11 -> "Good morning"

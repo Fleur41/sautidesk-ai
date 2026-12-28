@@ -48,6 +48,9 @@ dependencies {
     implementation(project(":core:network"))
     implementation(project(":feature:auth"))
     implementation(project(":feature:dashboard"))
+    implementation(project(":feature:calls"))
+    implementation(project(":feature:bookings"))
     implementation(libs.activity.compose)
+    implementation(libs.navigation.compose)
     implementation(libs.lifecycle.runtime.compose)
 }

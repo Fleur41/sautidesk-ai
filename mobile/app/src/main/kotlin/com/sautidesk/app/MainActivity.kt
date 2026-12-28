@@ -9,7 +9,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sautidesk.auth.AuthScreen
-import com.sautidesk.dashboard.DashboardScreen
 import com.sautidesk.designsystem.SautiDeskTheme
 
 class MainActivity : ComponentActivity() {
@@ -23,7 +22,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             SautiDeskTheme {
                 val signedIn by api.signedIn.collectAsStateWithLifecycle()
-                if (signedIn) DashboardScreen(api) else AuthScreen(api)
+                if (signedIn) MainScreen(api) else AuthScreen(api)
             }
         }
     }

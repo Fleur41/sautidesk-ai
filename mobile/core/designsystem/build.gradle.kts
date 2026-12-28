@@ -18,5 +18,6 @@ dependencies {
     api(platform(libs.compose.bom))
     api(libs.compose.material3)
     api(libs.compose.tooling.preview)
+    implementation(libs.lifecycle.runtime.compose)
     debugApi(libs.compose.tooling)
 }

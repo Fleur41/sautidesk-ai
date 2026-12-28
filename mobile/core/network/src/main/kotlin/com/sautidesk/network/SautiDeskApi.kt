@@ -1,20 +1,45 @@
 package com.sautidesk.network
 
 import java.io.IOException
+import java.net.URLEncoder
+import java.time.Instant
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 
 data class Tokens(val access: String, val refresh: String) {
     override fun toString() = "Tokens(hidden)"
@@ -41,6 +66,15 @@ class SautiDeskApi(
     @Volatile private var tokens: Tokens? = store.load()
     private val _signedIn = MutableStateFlow(tokens != null)
 
+    /**
+     * One connection for the whole app, open only while a screen is listening. Listen while the
+     * screen is visible, so a phone in a pocket does not hold a connection.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val events: SharedFlow<LiveEvent> = _signedIn
+        .flatMapLatest { if (it) reconnectingEvents() else emptyFlow() }
+        .shareIn(CoroutineScope(SupervisorJob() + Dispatchers.Default), SharingStarted.WhileSubscribed(5_000))
+
     /** Turns false when the user signs out or the server no longer accepts the session. */
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
 
@@ -53,6 +87,62 @@ class SautiDeskApi(
     suspend fun me(): User = json.decodeFromString(authorized("GET", "/auth/me"))
 
     suspend fun dashboard(): Dashboard = json.decodeFromString(authorized("GET", "/dashboard"))
+
+    suspend fun business(): Business = get("/business")
+
+    suspend fun calls(
+        page: Int = 1,
+        query: String = "",
+        statuses: List<String> = emptyList(),
+    ): Page<Call> = get("/calls", "page" to page, "q" to query.trim(), "status" to statuses)
+
+    suspend fun call(id: String): Call = get("/calls/$id")
+
+    /** Hangs up. The call shows as ended once the phone company confirms it. */
+    suspend fun endCall(id: String) { authorized("POST", "/calls/$id/end") }
+
+    /** The agent stops and speaks this line to the caller. */
+    suspend fun say(id: String, text: String) {
+        authorized("POST", "/calls/$id/say", json.encodeToString(SayRequest(text)))
+    }
+
+    suspend fun deleteCall(id: String) { authorized("DELETE", "/calls/$id") }
+
+    suspend fun services(): List<Service> = get("/services")
+
+    suspend fun customers(query: String): Page<Customer> =
+        get("/customers", "q" to query.trim(), "page_size" to 6, "sort" to if (query.isBlank()) "-created_at" else "name")
+
+    suspend fun createCustomer(name: String, phone: String): Customer =
+        json.decodeFromString(authorized("POST", "/customers", json.encodeToString(NewCustomer(name, phone))))
+
+    suspend fun appointments(
+        page: Int = 1,
+        from: Instant? = null,
+        before: Instant? = null,
+        statuses: List<String> = emptyList(),
+        latestFirst: Boolean = false,
+    ): Page<Appointment> = get(
+        "/appointments",
+        "page" to page,
+        "starts_from" to from,
+        "starts_before" to before,
+        "status" to statuses,
+        "sort" to if (latestFirst) "-starts_at" else "starts_at",
+    )
+
+    suspend fun appointment(id: String): Appointment = get("/appointments/$id")
+
+    /** Free start times. Give [moving] when changing a booking, so its own time counts as free. */
+    suspend fun freeTimes(serviceId: String, day: LocalDate, moving: String? = null): List<Instant> = get<Slots>(
+        "/appointments/availability", "service_id" to serviceId, "day" to day, "appointment_id" to moving,
+    ).slots
+
+    suspend fun book(new: NewAppointment): Appointment =
+        json.decodeFromString(authorized("POST", "/appointments", json.encodeToString(new)))
+
+    suspend fun changeAppointment(id: String, change: AppointmentChange): Appointment =
+        json.decodeFromString(authorized("PATCH", "/appointments/$id", json.encodeToString(change)))
 
     /** The server ends the session on every device. This phone is signed out even if that fails. */
     suspend fun logout() {
@@ -73,13 +163,22 @@ class SautiDeskApi(
         _signedIn.value = tokens != null
     }
 
-    private suspend fun authorized(method: String, path: String): String {
+    /** Leaves out parameters that are null or empty, and repeats the name for each item of a list. */
+    private suspend inline fun <reified T> get(path: String, vararg parameters: Pair<String, Any?>): T {
+        val query = parameters
+            .flatMap { (name, value) -> (value as? List<*> ?: listOf(value)).map { name to it?.toString() } }
+            .filterNot { (_, value) -> value.isNullOrEmpty() }
+            .joinToString("&") { (name, value) -> "$name=${URLEncoder.encode(value, "UTF-8")}" }
+        return json.decodeFromString(authorized("GET", if (query.isEmpty()) path else "$path?$query"))
+    }
+
+    private suspend fun authorized(method: String, path: String, body: String? = null): String {
         val used = tokens?.access ?: throw signedOut()
         return try {
-            send(method, path, token = used)
+            send(method, path, body, used)
         } catch (error: ApiException) {
             if (error.status != 401) throw error
-            send(method, path, token = refresh(used))
+            send(method, path, body, refresh(used))
         }
     }
 
@@ -123,11 +222,76 @@ class SautiDeskApi(
         if (status in 200..299) return text
         throw try {
             val error = json.decodeFromString<ErrorBody>(text).error
-            ApiException(status, error.code, error.message)
+            // For a refused field, the first detail says what is wrong with it.
+            val detail = ((error.details as? JsonArray)?.firstOrNull() as? JsonObject)?.get("message")
+            val message = detail?.jsonPrimitive?.content?.removePrefix("Value error, ") ?: error.message
+            ApiException(status, error.code, message)
         } catch (_: SerializationException) {
             ApiException(status, "unexpected", "Something went wrong. Please try again.")
         }
     }
 
+    private fun reconnectingEvents(): Flow<LiveEvent> = flow {
+        var failures = 0
+        while (true) {
+            val used = tokens?.access ?: return@flow
+            try {
+                socket(used).collect { event ->
+                    if (event == LiveEvent.Connected) failures = 0
+                    emit(event)
+                }
+            } catch (closed: SocketClosed) {
+                if (closed.code == UNAUTHORIZED) {
+                    try {
+                        refresh(used)
+                    } catch (_: ApiException) {
+                        // Refused: signedIn turned false and this stops. Offline: try again below.
+                    }
+                }
+            }
+            delay(minOf(1_000L shl minOf(failures++, 5), 30_000L))
+        }
+    }
+
+    private class SocketClosed(val code: Int) : Exception()
+
+    /** One connection. It always ends with [SocketClosed]. */
+    private fun socket(token: String): Flow<LiveEvent> = callbackFlow {
+        val listener = object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                webSocket.send(JsonObject(mapOf("token" to JsonPrimitive(token))).toString())
+            }
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                parseEvent(text)?.let(::trySend)
+            }
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                webSocket.close(1000, null)
+                close(SocketClosed(code))
+            }
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                close(SocketClosed(0))
+            }
+        }
+        val socket = client.newBuilder().pingInterval(25, TimeUnit.SECONDS).build()
+            .newWebSocket(Request.Builder().url("$root/live").build(), listener)
+        awaitClose { socket.cancel() }
+    }
+
+    private fun parseEvent(text: String): LiveEvent? {
+        val event = json.parseToJsonElement(text).jsonObject
+        val data = event["data"] as? JsonObject
+        fun field(name: String) = data?.get(name)?.jsonPrimitive?.content.orEmpty()
+        return when (event["type"]?.jsonPrimitive?.content) {
+            "ready" -> LiveEvent.Connected
+            "call.updated" -> LiveEvent.CallChanged(field("id"))
+            "call.deleted" -> LiveEvent.CallDeleted(field("id"))
+            "call.message" -> LiveEvent.Message(field("call_id"), json.decodeFromJsonElement(data!!))
+            "appointment.updated" -> LiveEvent.AppointmentChanged
+            else -> null
+        }
+    }
+
     private fun signedOut() = ApiException(401, "signed_out", "Please sign in again.")
 }
+
+private const val UNAUTHORIZED = 4401 // The close code for an expired token.

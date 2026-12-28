@@ -13,7 +13,23 @@ includes both.
 
 Sign in with the demo account the backend's seed command created, or create a business account.
 
+## What works
+
+| Screen | What you can do |
+| --- | --- |
+| Home | See today's calls and bookings, and whether the agent is online |
+| Calls | Follow live calls, type a line for the agent to say, end a call; search and read past calls; the owner can delete one |
+| Bookings | See upcoming, past and cancelled appointments; book, move, confirm, complete or cancel |
+
+Still to come: Settings, push notifications and an offline copy of the data. Until then the app needs a
+connection, and it gets live updates only while it is open.
+
+Times are shown in the business's timezone, not the phone's.
+
 ## Test and build
+
+Set `ANDROID_HOME` to your Android SDK first, for example `export ANDROID_HOME=~/Library/Android/sdk`
+on a Mac.
 
 ```bash
 ./gradlew :core:network:test :app:lintDebug
@@ -26,8 +42,10 @@ The release APK is unsigned until signing is set up.
 
 | Module | Contents |
 | --- | --- |
-| `app` | Start-up, the saved session, choosing between sign-in and Home |
+| `app` | Start-up, the saved session, and how the screens connect |
 | `core:designsystem` | Colours, type and shared components |
-| `core:network` | The API client and token refresh. Plain Kotlin, no Android |
+| `core:network` | The API client, token refresh and live events. Plain Kotlin, no Android |
 | `feature:auth` | Sign in and create an account |
 | `feature:dashboard` | Home |
+| `feature:calls` | Call list, live call and transcript |
+| `feature:bookings` | Appointment list, details and booking form |

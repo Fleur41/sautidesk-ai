@@ -12,7 +12,7 @@ React web ─────┘   WebSocket
 | --- | --- |
 | `backend/` | FastAPI service, migrations, tests |
 | `frontend/` | React web dashboard (all pages built) |
-| `mobile/` | Native Android app (sign-in and Home so far) |
+| `mobile/` | Native Android app (settings are still to come) |
 | `images/` | Design reference |
 
 ## Decisions
@@ -94,8 +94,8 @@ agent's voice to say.
 | Notifications | `/notifications`; alert choices are on `/business` |
 | Settings | `/agent`, `/business`, `/business/hours`, `/business/faqs`, `/services` |
 
-Android modules so far: `app`; `core` (designsystem, network); `feature` (auth, dashboard). Calls,
-appointments, settings and an offline database get their own modules when they are built.
+Android modules so far: `app`; `core` (designsystem, network); `feature` (auth, dashboard,
+calls, bookings). Settings and an offline database get their own modules when they are built.
 Features depend on core and never on each other.
 
 ## 20-day checklist

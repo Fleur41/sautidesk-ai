@@ -1,7 +1,49 @@
 package com.sautidesk.network
 
+import java.time.Instant
+import java.time.OffsetDateTime
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonElement
+
+/** The API's times carry an offset, such as "2026-12-29T08:00:00+03:00". */
+internal object TimeSerializer : KSerializer<Instant> {
+    override val descriptor = PrimitiveSerialDescriptor("Time", PrimitiveKind.STRING)
+    override fun deserialize(decoder: Decoder): Instant = OffsetDateTime.parse(decoder.decodeString()).toInstant()
+    override fun serialize(encoder: Encoder, value: Instant) = encoder.encodeString(value.toString())
+}
+
+internal typealias Time = @Serializable(with = TimeSerializer::class) Instant
+
+/** Something with its own ID, so a list can tell its rows apart. */
+interface Item {
+    val id: String
+}
+
+@Serializable
+data class Page<T : Item>(
+    val items: List<T>,
+    val total: Int,
+    val page: Int,
+    @SerialName("page_size") val pageSize: Int,
+) {
+    val hasMore get() = page * pageSize < total
+}
+
+/** The first [count] pages as one, to refresh a list without shortening it. */
+suspend fun <T : Item> firstPages(count: Int, fetch: suspend (page: Int) -> Page<T>): Page<T> {
+    var result = fetch(1)
+    while (result.page < count && result.hasMore) result += fetch(result.page + 1)
+    return result
+}
+
+/** Adds the [next] page. Lists can shift between requests, so an item may arrive twice. */
+operator fun <T : Item> Page<T>.plus(next: Page<T>) = next.copy(items = (items + next.items).distinctBy { it.id })
 
 @Serializable
 data class User(
@@ -15,17 +57,114 @@ data class User(
 data class Metric(val today: Int, val yesterday: Int)
 
 @Serializable
-data class Customer(val id: String, val name: String? = null, val phone: String? = null)
+data class Business(
+    val name: String,
+    val timezone: String,
+    val currency: String,
+)
+
+@Serializable
+data class Customer(override val id: String, val name: String = "", val phone: String) : Item {
+    val displayName get() = name.ifBlank { phone }
+}
 
 @Serializable
 data class Call(
-    val id: String,
+    override val id: String,
     @SerialName("from_number") val fromNumber: String,
     val status: String,
     val summary: String? = null,
     val outcome: String? = null,
     val customer: Customer? = null,
+    val language: String = "en",
+    @SerialName("started_at") val startedAt: Time,
+    @SerialName("ended_at") val endedAt: Time? = null,
+    @SerialName("duration_seconds") val durationSeconds: Int? = null,
+    @SerialName("escalation_reason") val escalationReason: String? = null,
+    /** Only filled in by [SautiDeskApi.call]. */
+    val messages: List<CallMessage> = emptyList(),
+    val actions: List<CallAction> = emptyList(),
+) : Item {
+    val isLive get() = endedAt == null
+    val callerName get() = customer?.displayName ?: fromNumber
+}
+
+@Serializable
+data class CallMessage(
+    val id: Long,
+    /** caller, agent or staff. */
+    val role: String,
+    val text: String,
+    val interrupted: Boolean = false,
+    @SerialName("created_at") val createdAt: Time = Instant.now(), // Live lines arrive without one.
 )
+
+@Serializable
+data class CallAction(val id: Long, val tool: String, val succeeded: Boolean)
+
+@Serializable
+data class Service(
+    val id: String,
+    val name: String,
+    @SerialName("duration_minutes") val durationMinutes: Int,
+    val price: String? = null,
+)
+
+@Serializable
+data class Appointment(
+    override val id: String,
+    val customer: Customer,
+    val service: Service,
+    @SerialName("call_id") val callId: String? = null,
+    @SerialName("starts_at") val startsAt: Time,
+    @SerialName("ends_at") val endsAt: Time,
+    /** pending, confirmed, completed, cancelled or no_show. */
+    val status: String,
+    val source: String,
+    val notes: String = "",
+    @SerialName("updated_at") val updatedAt: Time,
+) : Item {
+    /** Only these can still be moved or cancelled. */
+    val isActive get() = status == "pending" || status == "confirmed"
+}
+
+@Serializable
+data class NewAppointment(
+    @SerialName("customer_id") val customerId: String,
+    @SerialName("service_id") val serviceId: String,
+    @SerialName("starts_at") val startsAt: Time,
+    val status: String,
+    val notes: String,
+)
+
+/** What is left null stays as it is. [expectedUpdatedAt] refuses to overwrite a newer change. */
+@Serializable
+data class AppointmentChange(
+    @SerialName("expected_updated_at") val expectedUpdatedAt: Time,
+    @SerialName("service_id") val serviceId: String? = null,
+    @SerialName("starts_at") val startsAt: Time? = null,
+    val status: String? = null,
+    val notes: String? = null,
+)
+
+/** Something that just happened on the server. */
+sealed interface LiveEvent {
+    /** Sent after every (re)connection: something may have been missed. */
+    data object Connected : LiveEvent
+    data class CallChanged(val id: String) : LiveEvent
+    data class CallDeleted(val id: String) : LiveEvent
+    data class Message(val callId: String, val message: CallMessage) : LiveEvent
+    data object AppointmentChanged : LiveEvent
+}
+
+@Serializable
+internal data class Slots(val slots: List<Time>)
+
+@Serializable
+internal data class NewCustomer(val name: String, val phone: String)
+
+@Serializable
+internal data class SayRequest(val text: String)
 
 @Serializable
 data class Dashboard(
@@ -62,5 +201,5 @@ internal data class TokenResponse(
 @Serializable
 internal data class ErrorBody(val error: Detail) {
     @Serializable
-    data class Detail(val code: String, val message: String)
+    data class Detail(val code: String, val message: String, val details: JsonElement? = null)
 }

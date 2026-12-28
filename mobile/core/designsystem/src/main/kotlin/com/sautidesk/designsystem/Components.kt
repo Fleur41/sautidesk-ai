@@ -1,25 +1,44 @@
 package com.sautidesk.designsystem
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.sin
 
 @Composable
 fun ScreenHeader(title: String, subtitle: String, modifier: Modifier = Modifier) {
@@ -34,10 +53,17 @@ fun ScreenHeader(title: String, subtitle: String, modifier: Modifier = Modifier)
 fun SautiCard(
     modifier: Modifier = Modifier,
     color: Color = SautiColors.Card,
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(modifier, shape = MaterialTheme.shapes.large, color = color, contentColor = SautiColors.Text) {
+    val body = @Composable {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+    }
+    val shape = MaterialTheme.shapes.large
+    if (onClick == null) {
+        Surface(modifier, shape = shape, color = color, contentColor = SautiColors.Text, content = body)
+    } else {
+        Surface(onClick, modifier, shape = shape, color = color, contentColor = SautiColors.Text, content = body)
     }
 }
 
@@ -54,11 +80,17 @@ fun StatusPill(text: String, active: Boolean, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, loading: Boolean = false) {
+fun PrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    loading: Boolean = false,
+    enabled: Boolean = true,
+) {
     Button(
         onClick,
         modifier.fillMaxWidth().heightIn(min = 54.dp),
-        enabled = !loading,
+        enabled = enabled && !loading,
         shape = MaterialTheme.shapes.medium,
     ) {
         if (loading) {
@@ -68,6 +100,90 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
             )
         } else {
             Text(text, style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+/** For the actions beside the main one. [danger] is for ending, cancelling and deleting. */
+@Composable
+fun SecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    danger: Boolean = false,
+) {
+    Button(
+        onClick,
+        modifier.heightIn(min = 50.dp),
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (danger) SautiColors.DangerDeep else SautiColors.CardRaised,
+            contentColor = if (danger) SautiColors.Danger else SautiColors.Text,
+        ),
+    ) { Text(text, style = MaterialTheme.typography.titleMedium) }
+}
+
+/** A call or booking in a list. */
+@Composable
+fun RowCard(title: String, pill: String, active: Boolean, text: String?, footer: String?, onClick: () -> Unit) =
+    SautiCard(Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title,
+                Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            StatusPill(pill, active)
+        }
+        text?.let {
+            Text(
+                it,
+                color = SautiColors.Muted,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        footer?.let { Text(it, color = SautiColors.Muted, style = MaterialTheme.typography.bodySmall) }
+    }
+
+@Composable
+fun SautiTextField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    keyboard: KeyboardOptions = KeyboardOptions.Default,
+    singleLine: Boolean = true,
+    maxLength: Int = 120,
+) = OutlinedTextField(
+    value,
+    { onChange(it.take(maxLength)) },
+    modifier.fillMaxWidth(),
+    label = { Text(label) },
+    singleLine = singleLine,
+    shape = MaterialTheme.shapes.medium,
+    keyboardOptions = keyboard,
+)
+
+/** Decoration for a call in progress. We get text and no audio, so it does not follow the sound. */
+@Composable
+fun Waveform(modifier: Modifier = Modifier) {
+    val phase by rememberInfiniteTransition().animateFloat(0f, 2 * PI.toFloat(), infiniteRepeatable(tween(2400, easing = LinearEasing)))
+    Canvas(modifier.fillMaxWidth().height(44.dp)) {
+        val step = 8.dp.toPx()
+        repeat((size.width / step).toInt()) { bar ->
+            val height = size.height * (0.55f + 0.4f * sin(phase + bar * 0.9f) * sin(bar * 0.37f))
+            drawRoundRect(
+                if (bar % 5 == 3) SautiColors.Lime else SautiColors.Teal,
+                Offset(bar * step, (size.height - height) / 2),
+                Size(4.dp.toPx(), height),
+                CornerRadius(2.dp.toPx()),
+            )
         }
     }
 }
