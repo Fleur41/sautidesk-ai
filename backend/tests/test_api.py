@@ -1,12 +1,15 @@
 import asyncio
+import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import func, select
 
+from app.core.config import get_settings
 from app.database.session import SessionFactory
-from app.models import Appointment, Business
+from app.models import Appointment, Business, Call, CallAction, CallMessage
 from app.services.booking import BookingService, SlotUnavailableError
-from app.workers.jobs import close_abandoned_calls, send_reminders
+from app.workers.jobs import close_abandoned_calls, erase_old_transcripts, send_reminders
 from tests.conftest import next_monday
 
 
@@ -209,3 +212,65 @@ async def test_slots_skip_times_already_past(owner, clinic):
         slots = BookingService(session, business)
         yesterday = datetime.now(UTC).date() - timedelta(days=2)
         assert await slots.available_slots(clinic["service"], yesterday) == []
+
+
+async def add_call(clinic, sid: str, *, days_ago: int, ended: bool = True) -> str:
+    started = datetime.now(UTC) - timedelta(days=days_ago, minutes=5)
+    async with SessionFactory() as session:
+        call = Call(
+            business_id=clinic["business"].id,
+            twilio_call_sid=sid,
+            from_number="+254700000001",
+            to_number="+14155550100",
+            status="completed" if ended else "in_progress",
+            started_at=started,
+            ended_at=started + timedelta(minutes=2) if ended else None,
+            summary="Asked about prices.",
+        )
+        session.add(call)
+        await session.flush()
+        session.add(CallMessage(call_id=call.id, role="caller", text="How much is it?"))
+        session.add(
+            CallAction(call_id=call.id, tool="end_call", arguments={}, result={}, succeeded=True)
+        )
+        await session.commit()
+        return str(call.id)
+
+
+async def test_owner_deletes_a_call_but_not_its_booking(owner, stranger, clinic):
+    finished = await add_call(clinic, "CA1", days_ago=0)
+    live = await add_call(clinic, "CA2", days_ago=0, ended=False)
+    start = datetime.now(UTC) + timedelta(days=1)
+    async with SessionFactory() as session:
+        booking = Appointment(
+            business_id=clinic["business"].id,
+            customer_id=clinic["customer"].id,
+            service_id=clinic["service"].id,
+            call_id=uuid.UUID(finished),
+            starts_at=start,
+            ends_at=start + timedelta(minutes=30),
+            status="confirmed",
+        )
+        session.add(booking)
+        await session.commit()
+    assert (await stranger.delete(f"/calls/{finished}")).status_code == 404
+    assert (await owner.delete(f"/calls/{live}")).status_code == 409
+    assert (await owner.delete(f"/calls/{finished}")).status_code == 204
+    assert (await owner.get(f"/calls/{finished}")).status_code == 404
+    kept = (await owner.get("/appointments")).json()["items"]
+    assert [item["call_id"] for item in kept] == [None]
+    async with SessionFactory() as session:
+        assert await session.scalar(select(func.count()).select_from(CallMessage)) == 1
+
+
+async def test_old_transcripts_are_erased_only_when_asked(owner, clinic, monkeypatch):
+    old = await add_call(clinic, "CA1", days_ago=31)
+    recent = await add_call(clinic, "CA2", days_ago=29)
+    await erase_old_transcripts()
+    assert (await owner.get(f"/calls/{old}")).json()["messages"]
+    monkeypatch.setattr(get_settings(), "transcript_retention_days", 30)
+    await erase_old_transcripts()
+    erased = (await owner.get(f"/calls/{old}")).json()
+    assert erased["messages"] == erased["actions"] == [] and erased["summary"] is None
+    assert erased["status"] == "completed"
+    assert (await owner.get(f"/calls/{recent}")).json()["messages"]

@@ -3,10 +3,10 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Query
-from sqlalchemy import or_, update
+from sqlalchemy import delete, or_, update
 from sqlalchemy.orm import selectinload
 
-from app.api.deps import CurrentBusiness, DbSession, Paging
+from app.api.deps import CurrentBusiness, DbSession, OwnerOnly, Paging
 from app.core.errors import ConflictError
 from app.integrations.twilio import hang_up
 from app.models import Call, Customer, Notification
@@ -22,6 +22,7 @@ from app.schemas.call import (
 )
 from app.schemas.common import AwareTime, Language, Page
 from app.services.analytics import AnalyticsService
+from app.services.events import queue_event
 
 router = APIRouter()
 
@@ -81,6 +82,17 @@ async def read_call(call_id: uuid.UUID, business: CurrentBusiness, session: DbSe
     return await TenantRepository(session, business.id, Call).get(
         call_id, selectinload(Call.messages), selectinload(Call.actions)
     )
+
+
+@router.delete("/calls/{call_id}", status_code=204, tags=["calls"], dependencies=[OwnerOnly])
+async def delete_call(call_id: uuid.UUID, business: CurrentBusiness, session: DbSession):
+    """Delete a finished call with its transcript. Bookings made during it are kept."""
+    call = await TenantRepository(session, business.id, Call).get(call_id)
+    if call.ended_at is None:
+        raise ConflictError("End the call before deleting it.")
+    await session.execute(delete(Call).where(Call.id == call.id))  # The database cascades.
+    queue_event(session, business.id, "call.deleted", {"id": str(call_id)})
+    await session.commit()
 
 
 @router.post("/calls/{call_id}/end", status_code=202, tags=["calls"])

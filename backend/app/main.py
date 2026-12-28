@@ -15,9 +15,13 @@ from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.workers.jobs import BackgroundTasks, run_forever
 
+logger = logging.getLogger(__name__)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if problem := get_settings().model_problem:
+        logger.error("The agent cannot answer calls: %s. See the README.", problem)
     use_claude = get_settings().llm_provider == "anthropic"
     app.state.llm = ClaudeModel() if use_claude else ChatModel()
     app.state.background = BackgroundTasks()

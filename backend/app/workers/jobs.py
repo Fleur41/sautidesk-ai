@@ -6,11 +6,11 @@ from collections.abc import Coroutine
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import delete, or_, select, update
 
 from app.core.config import get_settings
 from app.database.session import SessionFactory
-from app.models import Appointment, Business, Call
+from app.models import Appointment, Business, Call, CallAction, CallMessage
 from app.services.calls import finish_call
 from app.services.notifications import notify
 
@@ -83,9 +83,30 @@ async def close_abandoned_calls() -> int:
         return sum(closed)
 
 
+async def erase_old_transcripts() -> None:
+    """Erase what was said on old calls. The call itself stays, so the statistics stay right."""
+    days = get_settings().transcript_retention_days
+    if not days:
+        return
+    old = Call.ended_at < datetime.now(UTC) - timedelta(days=days)
+    async with SessionFactory() as session:
+        for model in (CallMessage, CallAction):
+            await session.execute(
+                delete(model).where(model.call_id.in_(select(Call.id).where(old))),
+                execution_options={"synchronize_session": False},
+            )
+        await session.execute(
+            update(Call)
+            .where(old, or_(Call.summary.is_not(None), Call.escalation_reason.is_not(None)))
+            .values(summary=None, escalation_reason=None),
+            execution_options={"synchronize_session": False},
+        )
+        await session.commit()
+
+
 async def run_forever() -> None:
     while True:
-        for job in (send_reminders, close_abandoned_calls):
+        for job in (send_reminders, close_abandoned_calls, erase_old_transcripts):
             try:
                 await job()
             except Exception:

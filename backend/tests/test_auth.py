@@ -144,6 +144,11 @@ def test_unsafe_production_settings_are_refused():
         {"jwt_secret": DEV_JWT_SECRET},
         {"twilio_validate_signatures": False},
         {"public_base_url": "http://api.example.com"},
+        {"llm_model": ""},
+        {"llm_base_url": "https://model.example.com/v1"},
+        {"llm_base_url": "https://model.example.com/v1", "llm_api_key": "your_gemini_key"},
+        {"llm_provider": "anthropic", "anthropic_api_key": ""},
     ):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError) as error:
             Settings(**{**good, **bad})
+        assert "input_value" not in str(error.value)

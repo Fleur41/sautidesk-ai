@@ -1,14 +1,16 @@
 from functools import lru_cache
 from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_JWT_SECRET = "dev-only-secret-change-me-dev-only-secret"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Errors must not print the settings: they would put keys in the log.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     environment: Literal["development", "test", "staging", "production"] = "development"
     log_level: str = "INFO"
@@ -51,6 +53,8 @@ class Settings(BaseSettings):
     kiswahili_speech_model: str = "default"
 
     run_background_jobs: bool = True
+    # Erases what was said on calls older than this. 0 keeps it until someone deletes the call.
+    transcript_retention_days: int = Field(0, ge=0)
 
     @field_validator("database_url")
     @classmethod
@@ -75,7 +79,26 @@ class Settings(BaseSettings):
                 raise ValueError("TWILIO_VALIDATE_SIGNATURES cannot be disabled when deployed")
             if not self.public_base_url.startswith("https://"):
                 raise ValueError("PUBLIC_BASE_URL must be https:// when deployed")
+            if self.model_problem:
+                raise ValueError(self.model_problem)
         return self
+
+    @property
+    def model_problem(self) -> str | None:
+        """Why the agent could not answer a call with these settings, if it is plain to see."""
+        if self.llm_provider == "anthropic":
+            key, name = self.anthropic_api_key, "ANTHROPIC_API_KEY"
+        else:
+            key, name = self.llm_api_key, "LLM_API_KEY"
+            if not self.llm_model:
+                return "LLM_MODEL is empty"
+            local = ("localhost", "127.0.0.1", "host.docker.internal")
+            if urlsplit(self.llm_base_url).hostname in local:
+                return None
+        value = key.get_secret_value()
+        if not value or value.startswith("your_"):
+            return f"{name} is not set to a real key"
+        return None
 
     @property
     def websocket_base_url(self) -> str:

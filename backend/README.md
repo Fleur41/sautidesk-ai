@@ -42,6 +42,18 @@ A deployed server cannot reach Ollama on your computer, so it needs one of these
 
 `LLM_PROVIDER=anthropic` with `ANTHROPIC_API_KEY` uses Claude, which is paid.
 
+In Docker, `localhost` is the container itself. For Ollama use
+`LLM_BASE_URL=http://host.docker.internal:11434/v1`.
+
+## Check your setup
+
+```bash
+python -m scripts.check
+```
+
+It tries the database, the model, Twilio and the public address with your real settings, and says
+what to fix. It sends one short request to the model.
+
 ## Test it
 
 ```bash
@@ -86,6 +98,7 @@ python -m scripts.simulate_call --to +14155550100
 Build `backend/Dockerfile`. It applies migrations on start and listens on `$PORT`.
 
 - Set `ENVIRONMENT=production`. The server then refuses to start with a weak `JWT_SECRET`, without
-  https, or with signature checks turned off.
+  https, with signature checks turned off, or without a usable model.
+- Set `TRANSCRIPT_RETENTION_DAYS` before real customers call.
 - Run **one** instance. Live updates and rate limits are held in memory.
 - Set `FORWARDED_ALLOW_IPS` to your proxy's address. Otherwise all users share one sign-in limit.
