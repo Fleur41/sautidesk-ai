@@ -12,7 +12,7 @@ React web ─────┘   WebSocket
 | --- | --- |
 | `backend/` | FastAPI service, migrations, tests |
 | `frontend/` | React web dashboard (not started) |
-| `mobile/` | Native Android app (not started) |
+| `mobile/` | Native Android app (sign-in and Home so far) |
 | `images/` | Design reference |
 
 ## Decisions
@@ -67,7 +67,8 @@ If the model fails, the caller hears an apology. After two failures in a row the
 - Callers are recognised by phone number, which can be spoofed. The agent can move or cancel that
   number's bookings, so do not store sensitive data in appointment names.
 - Push notifications start with the Android app. Until then they are stored and sent live.
-- Transcripts are kept until deleted. Set a retention period before real customers use it.
+- Transcripts are kept until the owner deletes the call, or for `TRANSCRIPT_RETENTION_DAYS`. The
+  default keeps them, so set a period before real customers use it.
 
 ## Design
 
@@ -78,12 +79,12 @@ Settings. Web and Android share the same colour tokens.
 | Screen | Endpoints |
 | --- | --- |
 | Home | `/dashboard`, `/live` |
-| Calls | `/calls`, `/calls/{id}`, `/calls/{id}/end`, `/live` |
+| Calls | `/calls`, `/calls/{id}` (read, delete), `/calls/{id}/end`, `/live` |
 | Bookings | `/appointments`, `/appointments/availability`, `/customers` |
 | Settings | `/agent`, `/business`, `/business/hours`, `/business/faqs`, `/services` |
 
-Android modules: `app`; `core` (common, model, network, database, datastore, designsystem);
-`feature` (auth, dashboard, calls, appointments, customers, agent-settings, notifications, profile).
+Android modules so far: `app`; `core` (designsystem, network); `feature` (auth, dashboard). Calls,
+appointments, settings and an offline database get their own modules when they are built.
 Features depend on core and never on each other.
 
 ## 20-day checklist
@@ -91,7 +92,7 @@ Features depend on core and never on each other.
 - [x] Day 1-4: backend, booking rules, voice agent, automated tests
 - [ ] Day 5: first real phone call in English, then Kiswahili; measure reply speed
 - [ ] Day 6: deploy the backend and database, point Twilio at it
-- [ ] Day 7-9: Android foundation: modules, design system, sign-in, networking
+- [x] Day 7-9: Android foundation: modules, design system, sign-in, networking
 - [ ] Day 10-13: Android features: dashboard, calls, bookings, customers, settings, offline cache
 - [ ] Day 14: push notifications and background sync
 - [ ] Day 15-17: React dashboard
