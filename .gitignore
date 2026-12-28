@@ -1,0 +1,27 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+google-services.json
+*service-account*.json
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+
+# Android
+.gradle/
+build/
+local.properties
+
+# Editors and OS
+.idea/
+.DS_Store
