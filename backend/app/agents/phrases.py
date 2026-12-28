@@ -8,6 +8,7 @@ PHRASES = {
         "switched": "Sure, let's continue in English. How can I help?",
         "one_moment": "One moment, please.",
         "repeat": "Sorry, I didn't catch that. Could you say it again?",
+        "not_saved": "Just to be clear, that has not been saved yet. Shall I go ahead?",
         "trouble": "Sorry, I'm having trouble right now. Could you say that again?",
         "giving_up": "I'm sorry, something is wrong on our side. "
         "I've asked the team to call you back. Goodbye.",
@@ -21,6 +22,7 @@ PHRASES = {
         "switched": "Sawa, tuendelee kwa Kiswahili. Naweza kukusaidia vipi?",
         "one_moment": "Subiri kidogo, tafadhali.",
         "repeat": "Samahani, sijakusikia vizuri. Unaweza kurudia?",
+        "not_saved": "Samahani, hilo bado halijahifadhiwa. Je, niendelee?",
         "trouble": "Samahani, nina tatizo kidogo. Unaweza kurudia tafadhali?",
         "giving_up": "Samahani, kuna tatizo upande wetu. Nimeomba timu ikupigie simu. Kwaheri.",
         "time_limit": "Samahani, muda wa simu hii umeisha. "

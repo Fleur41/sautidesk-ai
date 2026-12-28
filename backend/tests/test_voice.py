@@ -244,6 +244,39 @@ async def test_agent_cannot_book_without_a_caller_reply(server, owner, clinic):
     assert (await owner.get("/appointments")).json()["total"] == 0
 
 
+async def test_false_confirmation_is_never_spoken(server, owner, clinic):
+    details = {
+        "service": "Consultation",
+        "starts_at": f"{next_monday(10):%Y-%m-%dT%H:%M}",
+        "customer_name": "Amina",
+        "phone": None,
+    }
+    app.state.llm = model = ScriptedModel(
+        say("Great. Your consultation is booked for Monday."),
+        use("book_appointment", **details),
+        say("Your consultation is confirmed for Monday, please confirm."),
+        use("end_call", "You are booked. Goodbye."),
+        use("book_appointment", "You are booked.", **details),
+        say("You are booked."),
+    )
+    async with call(server) as phone:
+        await phone.speak("Book me in on Monday at ten")
+        assert await phone.hear() == "Great."
+        assert "not been saved yet" in await phone.hear()
+        await phone.speak("Yes")
+        assert await phone.hear() == "One moment, please."
+        assert "not been saved yet" in await phone.hear()
+        await phone.speak("Thanks, bye")
+        assert "not been saved yet" in await phone.hear()  # And the call stays open.
+        assert (await owner.get("/appointments")).json()["total"] == 0
+        await phone.speak("Yes, go ahead")
+        assert await phone.hear() == "One moment, please."
+        assert await phone.hear() == "You are booked."
+        result = model.tool_results()[0]
+        assert result["status"] == "done" and "did not hear" in result["note"]
+    assert (await owner.get("/appointments")).json()["total"] == 1
+
+
 async def test_caller_only_reaches_their_own_appointments(server, owner, clinic):
     other = await owner.post(
         "/appointments",
@@ -270,21 +303,21 @@ async def test_caller_only_reaches_their_own_appointments(server, owner, clinic)
 
 async def test_interruption_is_kept_in_order(server, owner, clinic):
     app.state.llm = model = ScriptedModel(
-        say("Our opening hours are eight to six", pause=30), say("Two thousand shillings.")
+        say("Yes. We are open eight to six", pause=30), say("Two thousand shillings.")
     )
     async with call(server) as phone:
         await phone.speak("When are you open?")
-        assert (await phone.receive())["token"] == "Our"
-        await phone.send(type="interrupt", utteranceUntilInterrupt="Our")
+        assert (await phone.receive())["token"] == "Yes."
+        await phone.send(type="interrupt", utteranceUntilInterrupt="Yes.")
         await phone.speak("Actually, how much is it?")
         assert await phone.hear() == "Two thousand shillings."
     first, partial, second = model.requests[1]
     assert first["role"] == "user"
-    assert partial == {"role": "assistant", "content": "Our"}
-    assert 'only heard: "Our"' in second["content"]
+    assert partial == {"role": "assistant", "content": "Yes."}
+    assert 'only heard: "Yes."' in second["content"]
     assert second["content"].endswith("Actually, how much is it?")
     record = await finished_call(owner)
-    assert [m["text"] for m in record["messages"] if m["interrupted"]] == ["Our"]
+    assert [m["text"] for m in record["messages"] if m["interrupted"]] == ["Yes."]
 
 
 async def test_switching_to_kiswahili_by_tool_and_keypad(server, owner, clinic):

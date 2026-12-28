@@ -3,7 +3,7 @@
 ```
 Caller ── Twilio ── ConversationRelay ──┐ signed webhooks + WebSocket
                                         ▼
-Android app ───┐                  FastAPI backend ─── Claude (replies, tool calls, summaries)
+Android app ───┐                  FastAPI backend ─── Language model (replies, tools, summaries)
                ├─ REST + live ──▶   services     ─── PostgreSQL (source of truth)
 React web ─────┘   WebSocket
 ```
@@ -31,6 +31,10 @@ a real call to confirm. `KISWAHILI_ENABLED` turns it off.
 `BookingService`. The agent's booking, moving and cancelling tools take two steps: the first returns
 the details to read back, and the second works only after the caller has spoken again. The model
 cannot skip that step.
+
+**No false confirmations.** Each sentence is checked before it is spoken. If it says something was
+booked, moved or cancelled and no tool saved that during the call, the caller hears that it is not
+saved yet. This matches wording in English and Kiswahili, so an unusual phrase can still get through.
 
 **No double bookings.** A booking locks the business row until it commits, so two simultaneous
 bookings are handled one after the other.

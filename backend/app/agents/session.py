@@ -3,12 +3,13 @@
 Twilio turns speech into text and text into speech. This class receives what the caller said, runs
 the model and its tools, and streams the reply back as it is written.
 
-Two rules shape the code:
+Three rules shape the code:
 
 * The conversation history is append-only. The model rejects a history whose earlier messages were
   edited, so an interruption is added as a note on the next message.
 * A tool call and its result are recorded together even if the caller interrupts. Otherwise a
   booking could be saved without the model knowing about it.
+* Speech goes out one whole sentence at a time, so a false "you are booked" is stopped unspoken.
 """
 
 import asyncio
@@ -18,8 +19,10 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 import anthropic
+import httpx
 from sqlalchemy.orm import selectinload
 
+from app.agents.claims import is_false_claim, split_sentences
 from app.agents.llm import LanguageModel
 from app.agents.phrases import PHRASES
 from app.agents.tools import TOOL_DEFINITIONS, ToolContext, run_tool
@@ -33,6 +36,11 @@ logger = logging.getLogger(__name__)
 MAX_STEPS = 8  # Model requests per caller turn.
 MAX_FAILURES = 2  # Failed turns in a row before we give up and alert the team.
 KEYPAD_LANGUAGES = {"1": "en", "2": "sw"}
+
+UNHEARD = (
+    "The caller did not hear the end of your last reply, because it said a change was saved before "
+    "it was. Tell them the real result."
+)
 
 Send = Callable[[dict], Awaitable[None]]
 
@@ -142,8 +150,8 @@ class CallSession:
             async with asyncio.timeout(get_settings().agent_turn_timeout_seconds):
                 await self._run_model()
             self._failures = 0
-        except (anthropic.APIError, TimeoutError, ValueError) as exc:
-            # ValueError is the SDK reporting tool arguments it could not parse.
+        except (anthropic.APIError, httpx.HTTPError, TimeoutError, ValueError) as exc:
+            # ValueError is a reply or tool arguments that could not be parsed.
             logger.error("Model turn failed on %s: %s", self.ctx.call_id, type(exc).__name__)
             await self._recover()
         except Exception:
@@ -169,15 +177,24 @@ class CallSession:
         said_anything = False
         spoken_last = ""
         for _ in range(MAX_STEPS):
-            spoken = ""
+            spoken = held = ""
+            blocked = False
             try:
                 async with self.llm.stream(
                     system=self.system, messages=self.messages, tools=TOOL_DEFINITIONS
                 ) as stream:
                     async for token in stream.text_stream:
-                        spoken += token
-                        await self._send_text(token, last=False)
+                        sentences, held = split_sentences(held + token)
+                        for sentence in sentences:
+                            blocked = blocked or self._is_false(sentence)
+                            if not blocked:
+                                spoken += sentence
+                                await self._send_text(sentence, last=False)
                     reply = await stream.get_final_message()
+                    blocked = blocked or self._is_false(held)
+                    if held and not blocked:
+                        spoken += held
+                        await self._send_text(held, last=False)
             except BaseException:
                 # Interrupted or failed part-way: keep what was already sent to the caller.
                 if spoken.strip():
@@ -191,12 +208,20 @@ class CallSession:
                 self._record("agent", spoken)
                 await self._send_text("", last=True)
 
+            calls = [block for block in reply.content if block.type == "tool_use"]
+            if blocked and (not calls or any(call.name == "end_call" for call in calls)):
+                # Nothing is about to save it, so put the caller right and stay on the line.
+                correction = self._phrase("not_saved")
+                heard = f"{spoken.strip()} {correction}".strip()
+                self.messages.append({"role": "assistant", "content": heard})
+                await self._say(correction)
+                return
+
             if reply.stop_reason == "tool_use":
-                calls = [block for block in reply.content if block.type == "tool_use"]
                 if not said_anything:
                     await self._say(self._phrase("one_moment"), record=False)
                     said_anything = True
-                await self._run_tools(reply.content, calls)
+                await self._run_tools(reply.content, calls, unheard=blocked)
                 if self.ctx.next_step == "transfer":
                     await self._transfer()
                     return
@@ -217,12 +242,14 @@ class CallSession:
         logger.warning("Too many steps in one turn on %s", self.ctx.call_id)
         await self._say(self._phrase("trouble"))
 
-    async def _run_tools(self, content: list, calls: list) -> None:
+    async def _run_tools(self, content: list, calls: list, *, unheard: bool) -> None:
         async def work() -> None:
             results = []
             language = self.ctx.language
             for call in calls:  # In order: a later call may depend on an earlier one.
                 result = await run_tool(self.ctx, call.name, call.input)
+                if unheard:
+                    result = result | {"note": UNHEARD}
                 results.append(
                     {
                         "type": "tool_result",
@@ -276,6 +303,12 @@ class CallSession:
 
     def _phrase(self, key: str, language: str | None = None) -> str:
         return PHRASES[language or self.ctx.language][key].format(**self.names)
+
+    def _is_false(self, sentence: str) -> bool:
+        false = is_false_claim(sentence, self.ctx.can_claim())
+        if false:
+            logger.warning("Stopped a false booking claim on %s", self.ctx.call_id)
+        return false
 
     @staticmethod
     async def _cancel(task: asyncio.Task | None) -> None:
