@@ -53,6 +53,10 @@ class SautiDeskApiTest {
                     body = request.body?.utf8()
                     MockResponse(code = 422, body = REFUSED)
                 }
+                "/api/v1/agent" -> {
+                    body = request.body?.utf8()
+                    MockResponse(body = AGENT)
+                }
                 "/api/v1/auth/logout" -> error(503, "Busy")
                 else -> if (request.headers["Authorization"] == "Bearer fresh") {
                     MockResponse(body = USER)
@@ -132,6 +136,14 @@ class SautiDeskApiTest {
         assertEquals("""{"expected_updated_at":"2026-12-28T10:00:00.123456Z","notes":""}""", body)
     }
 
+    @Test fun `clearing the team's number sends null and other changes leave it out`() = runBlocking {
+        val api = api(MemoryStore(Tokens("fresh", "r1")))
+        api.setTeamPhone(null)
+        assertEquals("""{"escalation_phone":null}""", body)
+        api.changeAgent(AgentChange(greeting = "", kiswahili = false))
+        assertEquals("""{"greeting":"","kiswahili_enabled":false}""", body)
+    }
+
     @Test fun `live events renew an expired token and carry on`() = runBlocking {
         val api = api(MemoryStore(Tokens("old", "r1")))
         val events = withTimeout(10_000) { api.events.take(3).toList() }
@@ -144,6 +156,8 @@ class SautiDeskApiTest {
 
 private const val CALL =
     """{"id":"ID","from_number":"+1","status":"missed","started_at":"2026-12-29T08:00:00+03:00","customer":null}"""
+private const val AGENT =
+    """{"enabled":true,"agent_name":"Sauti","greeting":"","greeting_sw":"","default_language":"en","kiswahili_enabled":true,"voice":"default","knowledge":""}"""
 private const val REFUSED =
     """{"error":{"code":"validation_error","message":"Invalid.","details":[{"field":"notes","message":"Value error, Too long."}]}}"""
 

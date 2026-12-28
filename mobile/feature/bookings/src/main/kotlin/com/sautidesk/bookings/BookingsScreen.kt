@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -27,8 +25,8 @@ import com.sautidesk.designsystem.CollectWhileVisible
 import com.sautidesk.designsystem.ErrorCard
 import com.sautidesk.designsystem.MutedText
 import com.sautidesk.designsystem.NextPage
+import com.sautidesk.designsystem.OpenArrow
 import com.sautidesk.designsystem.PrimaryButton
-import com.sautidesk.designsystem.R
 import com.sautidesk.designsystem.SautiCard
 import com.sautidesk.designsystem.SautiColors
 import com.sautidesk.designsystem.ScreenHeader
@@ -183,6 +181,6 @@ private fun AppointmentCard(appointment: Appointment, zone: ZoneId, onOpen: () -
                 Text(appointment.customer.displayName, style = MaterialTheme.typography.titleMedium)
                 MutedText("${appointment.service.name} · ${statusName(appointment.status)}")
             }
-            Icon(painterResource(R.drawable.ic_chevron), null, tint = SautiColors.Muted)
+            OpenArrow()
         }
     }

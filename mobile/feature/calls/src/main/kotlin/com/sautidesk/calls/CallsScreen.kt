@@ -132,7 +132,13 @@ fun CallsScreen(api: SautiDeskApi, onOpen: (id: String) -> Unit) {
         if (it is LiveEvent.CallChanged || it is LiveEvent.CallDeleted || it == LiveEvent.Connected) model.load(quiet = true)
     }
     ScreenList(state.refreshing, { model.load() }) {
-        item { ScreenHeader("Calls", "Follow live calls and read past ones.") }
+        item {
+            if (state.live.isEmpty()) {
+                ScreenHeader("Calls", "Follow live calls and read past ones.")
+            } else {
+                ScreenHeader("Live conversations", "Monitor calls and let your AI handle the details.")
+            }
+        }
         state.error?.let { message -> item { ErrorCard(message) { model.load() } } }
         items(state.live, { "live-${it.id}" }) { LiveCard(it) { onOpen(it.id) } }
         if (state.history != null && state.live.isEmpty()) item {

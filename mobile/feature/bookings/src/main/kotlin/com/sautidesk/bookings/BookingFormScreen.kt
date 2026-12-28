@@ -1,7 +1,5 @@
 package com.sautidesk.bookings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DatePicker
@@ -22,12 +20,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sautidesk.designsystem.BackHeader
+import com.sautidesk.designsystem.Chips
 import com.sautidesk.designsystem.ErrorCard
 import com.sautidesk.designsystem.ErrorText
 import com.sautidesk.designsystem.MutedText
@@ -293,10 +291,6 @@ fun BookingFormScreen(api: SautiDeskApi, id: String?, onBack: () -> Unit, onSave
     }
     if (pickingDay) DayPicker(state.day, today, { model.setDay(it) }) { pickingDay = false }
 }
-
-@Composable
-private fun Chips(content: @Composable () -> Unit) =
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 
 @Composable
 private fun CustomerPart(state: FormState, model: BookingFormViewModel) = SautiCard(Modifier.fillMaxWidth()) {

@@ -28,6 +28,7 @@ object SautiColors {
     val Danger = Color(0xFFFF8095)
     val DangerDeep = Color(0xFF3A2433)
     val Amber = Color(0xFFFFB45C)
+    val Blue = Color(0xFF8AA6FF)
 }
 
 private val scheme = darkColorScheme(
@@ -37,6 +38,7 @@ private val scheme = darkColorScheme(
     onPrimaryContainer = SautiColors.Text,
     secondary = SautiColors.Lime,
     onSecondary = SautiColors.Midnight,
+    surfaceContainerHighest = SautiColors.Card, // The clock.
     secondaryContainer = SautiColors.TealDeep, // Selected filters.
     onSecondaryContainer = SautiColors.Text,
     background = SautiColors.Midnight,

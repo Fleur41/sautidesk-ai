@@ -108,7 +108,47 @@ class SautiDeskApi(
 
     suspend fun deleteCall(id: String) { authorized("DELETE", "/calls/$id") }
 
-    suspend fun services(): List<Service> = get("/services")
+    suspend fun changeBusiness(change: BusinessChange): Business =
+        json.decodeFromString(authorized("PATCH", "/business", json.encodeToString(change)))
+
+    suspend fun agent(): Agent = get("/agent")
+
+    /** Applies from the next call. */
+    suspend fun changeAgent(change: AgentChange): Agent =
+        json.decodeFromString(authorized("PATCH", "/agent", json.encodeToString(change)))
+
+    /** Where callers who need a person are connected. Null removes it. */
+    suspend fun setTeamPhone(phone: String?): Agent =
+        json.decodeFromString(authorized("PATCH", "/agent", json.encodeToString(TeamPhone(phone))))
+
+    suspend fun openingHours(): List<OpeningHours> = get("/business/hours")
+
+    /** Replaces the whole week. A day without hours is closed. */
+    suspend fun setOpeningHours(hours: List<OpeningHours>): List<OpeningHours> =
+        json.decodeFromString(authorized("PUT", "/business/hours", json.encodeToString(Week(hours))))
+
+    suspend fun faqs(): List<Faq> = get("/business/faqs")
+
+    /** Changes the question with this [id], or adds one when it is null. */
+    suspend fun saveFaq(id: String?, question: String, answer: String) {
+        val body = json.encodeToString(FaqDetails(question, answer))
+        if (id == null) authorized("POST", "/business/faqs", body) else authorized("PUT", "/business/faqs/$id", body)
+    }
+
+    suspend fun deleteFaq(id: String) { authorized("DELETE", "/business/faqs/$id") }
+
+    suspend fun services(includeInactive: Boolean = false): List<Service> =
+        get("/services", "include_inactive" to includeInactive)
+
+    /** Changes the service with this [id], or adds one when it is null. */
+    suspend fun saveService(id: String?, details: ServiceDetails) {
+        val body = json.encodeToString(details)
+        if (id == null) authorized("POST", "/services", body) else authorized("PATCH", "/services/$id", body)
+    }
+
+    suspend fun offerService(id: String, active: Boolean) {
+        authorized("PATCH", "/services/$id", json.encodeToString(ServiceActive(active)))
+    }
 
     suspend fun customers(query: String): Page<Customer> =
         get("/customers", "q" to query.trim(), "page_size" to 6, "sort" to if (query.isBlank()) "-created_at" else "name")

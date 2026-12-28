@@ -15,14 +15,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +35,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -169,6 +174,26 @@ fun SautiTextField(
     shape = MaterialTheme.shapes.medium,
     keyboardOptions = keyboard,
 )
+
+/** The arrow at the end of a card that opens something. */
+@Composable
+fun OpenArrow() = Surface(shape = MaterialTheme.shapes.small, color = SautiColors.CardRaised, contentColor = SautiColors.Text) {
+    Icon(painterResource(R.drawable.ic_chevron), null, Modifier.padding(8.dp).size(20.dp))
+}
+
+/** The whole row switches it, not only the small switch. */
+@Composable
+fun SwitchRow(title: String, text: String, checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) = Row(
+    Modifier.fillMaxWidth().toggleable(checked, enabled, Role.Switch, onValueChange = onChange).padding(vertical = 6.dp),
+    Arrangement.spacedBy(14.dp),
+    Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(text, color = SautiColors.Muted, style = MaterialTheme.typography.bodyMedium)
+    }
+    Switch(checked, null, enabled = enabled)
+}
 
 /** Decoration for a call in progress. We get text and no audio, so it does not follow the sound. */
 @Composable

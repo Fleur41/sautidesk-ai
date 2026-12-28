@@ -258,7 +258,7 @@ private fun Finished(call: Call, zone: ZoneId) = SautiCard(Modifier.fillMaxWidth
 @Composable
 private fun Line(message: CallMessage, zone: ZoneId) {
     val (name, color) = when (message.role) {
-        "caller" -> "CALLER" to SautiColors.Lime
+        "caller" -> "CALLER" to SautiColors.Blue
         "staff" -> "YOUR TEAM" to SautiColors.Amber
         else -> "SAUTIDESK AI" to SautiColors.Teal
     }

@@ -1,16 +1,21 @@
 package com.sautidesk.dashboard
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -19,6 +24,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sautidesk.designsystem.CollectWhileVisible
 import com.sautidesk.designsystem.ErrorCard
+import com.sautidesk.designsystem.R
 import com.sautidesk.designsystem.RowCard
 import com.sautidesk.designsystem.SautiCard
 import com.sautidesk.designsystem.SautiColors
@@ -68,18 +74,16 @@ class DashboardViewModel(private val api: SautiDeskApi) : ViewModel() {
             }
         }
     }
-
-    fun signOut() {
-        job?.cancel()
-        viewModelScope.launch {
-            api.logout()
-            _state.value = DashboardState() // The next account must not see these numbers.
-        }
-    }
 }
 
 @Composable
-fun DashboardScreen(api: SautiDeskApi, onOpenCall: (id: String) -> Unit) {
+fun DashboardScreen(
+    api: SautiDeskApi,
+    onOpenCall: (id: String) -> Unit,
+    onAddBooking: () -> Unit,
+    onViewCalls: () -> Unit,
+    onAgentSetup: () -> Unit,
+) {
     val model = viewModel { DashboardViewModel(api) }
     val state by model.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(model) {
@@ -96,14 +100,26 @@ fun DashboardScreen(api: SautiDeskApi, onOpenCall: (id: String) -> Unit) {
             )
         }
         state.error?.let { message -> item { ErrorCard(message, { model.load() }) } }
-        state.data?.let { dashboard(it, onOpenCall) }
+        val data = state.data ?: return@ScreenList
+        overview(data, onOpenCall)
+        item { SectionTitle("Quick actions") }
         item {
-            TextButton(model::signOut, Modifier.fillMaxWidth()) { Text("Sign out on all devices") }
+            Row(Modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(12.dp)) {
+                val each = Modifier.weight(1f).fillMaxHeight()
+                QuickAction("Add booking", R.drawable.ic_add, onAddBooking, each)
+                QuickAction("View calls", R.drawable.ic_calls, onViewCalls, each)
+                QuickAction("Agent setup", R.drawable.ic_settings, onAgentSetup, each)
+            }
         }
+        item { SectionTitle("Recent calls") }
+        if (data.recentCalls.isEmpty()) {
+            item { Text("Calls will appear here after your first one.", color = SautiColors.Muted) }
+        }
+        items(data.recentCalls, { it.id }) { CallCard(it, onOpenCall) }
     }
 }
 
-private fun LazyListScope.dashboard(data: Dashboard, onOpenCall: (String) -> Unit) {
+private fun LazyListScope.overview(data: Dashboard, onOpenCall: (String) -> Unit) {
     item {
         SautiCard(Modifier.fillMaxWidth(), SautiColors.TealDeep) {
             Text("AI RECEPTIONIST", style = MaterialTheme.typography.labelMedium)
@@ -132,15 +148,17 @@ private fun LazyListScope.dashboard(data: Dashboard, onOpenCall: (String) -> Uni
         }
     }
     if (data.liveCalls.isNotEmpty()) {
-        item { SectionTitle("Live now") }
+        item { SectionTitle("Live activity") }
         items(data.liveCalls, { "live-${it.id}" }) { CallCard(it, onOpenCall) }
     }
-    item { SectionTitle("Recent calls") }
-    if (data.recentCalls.isEmpty()) {
-        item { Text("Calls will appear here after your first one.", color = SautiColors.Muted) }
-    }
-    items(data.recentCalls, { it.id }) { CallCard(it, onOpenCall) }
 }
+
+@Composable
+private fun QuickAction(text: String, @DrawableRes icon: Int, onClick: () -> Unit, modifier: Modifier) =
+    SautiCard(modifier, SautiColors.CardRaised, onClick) {
+        Icon(painterResource(icon), null, tint = SautiColors.Teal)
+        Text(text, style = MaterialTheme.typography.labelMedium)
+    }
 
 @Composable
 private fun MetricCard(label: String, metric: Metric, modifier: Modifier) = SautiCard(modifier) {

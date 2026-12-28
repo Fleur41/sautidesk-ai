@@ -17,12 +17,14 @@ Sign in with the demo account the backend's seed command created, or create a bu
 
 | Screen | What you can do |
 | --- | --- |
-| Home | See today's calls and bookings, and whether the agent is online |
+| Home | See today's calls and bookings, and whether the agent is online; jump to a new booking, the calls or the settings |
 | Calls | Follow live calls, type a line for the agent to say, end a call; search and read past calls; the owner can delete one |
 | Bookings | See upcoming, past and cancelled appointments; book, move, confirm, complete or cancel |
+| Settings | Switch the agent on or off; change its languages, voice, greeting, opening hours, knowledge, services, questions, alerts and the team's number. Only the owner can change these |
 
-Still to come: Settings, push notifications and an offline copy of the data. Until then the app needs a
-connection, and it gets live updates only while it is open.
+Business details such as the name and timezone are changed in the web app.
+
+Still to come: push notifications and an offline copy of the data. Until then the app needs a connection, and it gets live updates only while it is open.
 
 Times are shown in the business's timezone, not the phone's.
 
@@ -49,3 +51,4 @@ The release APK is unsigned until signing is set up.
 | `feature:dashboard` | Home |
 | `feature:calls` | Call list, live call and transcript |
 | `feature:bookings` | Appointment list, details and booking form |
+| `feature:settings` | The agent, opening hours, knowledge and alerts |

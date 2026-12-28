@@ -2,6 +2,7 @@ package com.sautidesk.designsystem
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -102,6 +103,10 @@ fun NextPage(loadedPages: Int, onLoad: () -> Unit) {
         CircularProgressIndicator(Modifier.semantics { contentDescription = "Loading more" })
     }
 }
+
+/** Choices that wrap onto more lines when they need to. */
+@Composable
+fun Chips(content: @Composable () -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 
 /** One name and value of a record, such as "Length" and "02:17". */
 @Composable

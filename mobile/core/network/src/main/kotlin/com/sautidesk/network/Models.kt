@@ -61,7 +61,47 @@ data class Business(
     val name: String,
     val timezone: String,
     val currency: String,
+    @SerialName("twilio_number") val phoneNumber: String? = null,
+    @SerialName("notify_calls") val notifyCalls: Boolean = true,
+    @SerialName("notify_bookings") val notifyBookings: Boolean = true,
 )
+
+/** What is left null stays as it is, here and in [AgentChange]. */
+@Serializable
+data class BusinessChange(
+    @SerialName("notify_calls") val notifyCalls: Boolean? = null,
+    @SerialName("notify_bookings") val notifyBookings: Boolean? = null,
+)
+
+@Serializable
+data class Agent(
+    val enabled: Boolean,
+    @SerialName("agent_name") val name: String,
+    /** Empty means the standard greeting. */
+    val greeting: String,
+    @SerialName("greeting_sw") val greetingSw: String,
+    @SerialName("default_language") val firstLanguage: String,
+    @SerialName("kiswahili_enabled") val kiswahili: Boolean,
+    /** default, aoede or joanna. */
+    val voice: String,
+    val knowledge: String,
+    @SerialName("escalation_phone") val teamPhone: String? = null,
+)
+
+@Serializable
+data class AgentChange(
+    val enabled: Boolean? = null,
+    @SerialName("agent_name") val name: String? = null,
+    val greeting: String? = null,
+    @SerialName("greeting_sw") val greetingSw: String? = null,
+    @SerialName("default_language") val firstLanguage: String? = null,
+    @SerialName("kiswahili_enabled") val kiswahili: Boolean? = null,
+    val voice: String? = null,
+    val knowledge: String? = null,
+)
+
+@Serializable
+data class Faq(val id: String, val question: String, val answer: String)
 
 @Serializable
 data class Customer(override val id: String, val name: String = "", val phone: String) : Item {
@@ -108,6 +148,15 @@ data class Service(
     val name: String,
     @SerialName("duration_minutes") val durationMinutes: Int,
     val price: String? = null,
+    val active: Boolean = true,
+)
+
+/** Without defaults, so that an empty price is sent as null and clears it. */
+@Serializable
+data class ServiceDetails(
+    val name: String,
+    @SerialName("duration_minutes") val durationMinutes: Int,
+    val price: String?,
 )
 
 @Serializable
@@ -162,6 +211,18 @@ internal data class Slots(val slots: List<Time>)
 
 @Serializable
 internal data class NewCustomer(val name: String, val phone: String)
+
+@Serializable
+internal data class TeamPhone(@SerialName("escalation_phone") val phone: String?)
+
+@Serializable
+internal data class ServiceActive(val active: Boolean)
+
+@Serializable
+internal data class FaqDetails(val question: String, val answer: String)
+
+@Serializable
+internal data class Week(val hours: List<OpeningHours>)
 
 @Serializable
 internal data class SayRequest(val text: String)

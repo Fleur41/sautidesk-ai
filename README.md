@@ -10,7 +10,7 @@ when it should. The team follows calls live and manages bookings on the web or o
 | --- | --- | --- |
 | [backend/](backend/README.md) | FastAPI service: phone agent, booking rules, API | Ready; not yet tried on a real phone line |
 | [frontend/](frontend/README.md) | React web dashboard | All pages work; not deployed yet |
-| [mobile/](mobile/README.md) | Native Android app | Home, calls and bookings work; settings are next |
+| [mobile/](mobile/README.md) | Native Android app | Home, calls, bookings and settings work; push notifications are next |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it fits together, and why | |
 
 ## Try it on your computer
