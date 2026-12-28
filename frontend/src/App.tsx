@@ -1,9 +1,10 @@
 import { Compass } from 'lucide-react'
 import { lazy, useSyncExternalStore } from 'react'
-import { Link, Route, Routes } from 'react-router'
+import { Link, Route, Routes, useLocation } from 'react-router'
 import { Layout } from './components/Layout'
 import { EmptyState } from './components/ui'
 import { AuthPage } from './features/auth/AuthPage'
+import { ResetPasswordPage } from './features/auth/ResetPasswordPage'
 import { session } from './lib/api'
 
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
@@ -19,6 +20,8 @@ const NotificationsPage = lazy(() => import('./features/notifications/Notificati
 
 export function App() {
   const signedIn = useSyncExternalStore(session.subscribe, session.signedIn)
+  const { pathname } = useLocation()
+  if (pathname === '/reset-password') return <ResetPasswordPage /> // Also for someone who is signed in.
   if (!signedIn) return <AuthPage /> // The address stays, so signing in opens the page they wanted.
   return (
     <Routes>

@@ -94,6 +94,17 @@ python -m scripts.simulate_call --to +14155550100
 | "Refused a relay connection" in the log | The WebSocket signature did not match. Check `PUBLIC_BASE_URL`. |
 | "I'm having trouble right now" | The model request failed. The server log has the error type. |
 
+## Password reset
+
+With `BREVO_API_KEY` and `EMAIL_FROM` set, **Forgot your password?** emails a link that works once, for
+30 minutes. Brevo is free for 300 emails a day. Without it, make a link yourself and send it privately:
+
+```bash
+python -m scripts.reset_link owner@example.com
+```
+
+In development, links open the first address in `CORS_ORIGINS`.
+
 ## Deploy
 
 [docs/HANDOVER.md](../docs/HANDOVER.md) puts everything online for free, step by step. For another

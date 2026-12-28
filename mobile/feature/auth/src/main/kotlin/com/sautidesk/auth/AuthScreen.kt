@@ -1,5 +1,6 @@
 package com.sautidesk.auth
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +49,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-data class AuthState(val loading: Boolean = false, val error: String? = null)
+data class AuthState(val loading: Boolean = false, val error: String? = null, val linkSent: Boolean = false)
+
+private enum class Mode(val title: String, val button: String) {
+    SignIn("Welcome back", "Sign in"),
+    Create("Create your account", "Create account"),
+    Forgot("Forgot your password?", "Send the link"),
+}
 
 class AuthViewModel(private val api: SautiDeskApi) : ViewModel() {
     private val _state = MutableStateFlow(AuthState())
@@ -69,9 +76,14 @@ class AuthViewModel(private val api: SautiDeskApi) : ViewModel() {
         submit(problem) { api.register(email.trim(), password, name.trim(), business.trim()) }
     }
 
-    fun clearError() { _state.value = AuthState() }
+    fun sendResetLink(email: String) =
+        submit(if (email.isBlank()) "Enter your email." else null, AuthState(linkSent = true)) {
+            api.forgotPassword(email.trim())
+        }
 
-    private fun submit(problem: String?, action: suspend () -> Unit) {
+    fun clear() { _state.value = AuthState() }
+
+    private fun submit(problem: String?, done: AuthState = AuthState(), action: suspend () -> Unit) {
         if (_state.value.loading) return
         if (problem != null) {
             _state.value = AuthState(error = problem)
@@ -81,7 +93,7 @@ class AuthViewModel(private val api: SautiDeskApi) : ViewModel() {
         viewModelScope.launch {
             _state.value = try {
                 action()
-                AuthState()
+                done
             } catch (error: ApiException) {
                 AuthState(error = error.message)
             }
@@ -93,15 +105,25 @@ class AuthViewModel(private val api: SautiDeskApi) : ViewModel() {
 fun AuthScreen(api: SautiDeskApi) {
     val model = viewModel { AuthViewModel(api) }
     val state by model.state.collectAsStateWithLifecycle()
-    var creating by rememberSaveable { mutableStateOf(false) }
+    var mode by rememberSaveable { mutableStateOf(Mode.SignIn) }
+    val creating = mode == Mode.Create
     var name by rememberSaveable { mutableStateOf("") }
     var business by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") } // Never written to saved state.
     var visible by remember { mutableStateOf(false) }
     val submit = {
-        if (creating) model.register(email, password, name, business) else model.login(email, password)
+        when (mode) {
+            Mode.SignIn -> model.login(email, password)
+            Mode.Create -> model.register(email, password, name, business)
+            Mode.Forgot -> model.sendResetLink(email)
+        }
     }
+    val show = { next: Mode ->
+        mode = next
+        model.clear()
+    }
+    BackHandler(mode != Mode.SignIn) { show(Mode.SignIn) }
 
     Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -109,16 +131,19 @@ fun AuthScreen(api: SautiDeskApi) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             ScreenHeader(
-                if (creating) "Create your account" else "Welcome back",
-                "Your front desk, always switched on.",
+                mode.title,
+                if (mode == Mode.Forgot) "We will email you a link to choose a new one." else "Your front desk, always switched on.",
                 Modifier.padding(top = 32.dp, bottom = 18.dp),
             )
             if (creating) {
                 Field(name, { name = it }, "Your name", ContentType.PersonFullName, capitals = true)
                 Field(business, { business = it }, "Business name", null, capitals = true)
             }
-            Field(email, { email = it }, "Email", ContentType.EmailAddress, KeyboardType.Email)
             Field(
+                email, { email = it }, "Email", ContentType.EmailAddress, KeyboardType.Email,
+                onDone = submit.takeIf { mode == Mode.Forgot },
+            )
+            if (mode != Mode.Forgot) Field(
                 password, { password = it }, "Password",
                 if (creating) ContentType.NewPassword else ContentType.Password,
                 KeyboardType.Password,
@@ -135,13 +160,31 @@ fun AuthScreen(api: SautiDeskApi) {
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            PrimaryButton(if (creating) "Create account" else "Sign in", submit, loading = state.loading)
+            if (state.linkSent) {
+                Text(
+                    "If that email has an account, a link is on its way. It works for 30 minutes. Check your spam folder too.",
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            PrimaryButton(mode.button, submit, loading = state.loading)
+            if (mode == Mode.SignIn) {
+                TextButton({ show(Mode.Forgot) }, Modifier.fillMaxWidth(), enabled = !state.loading) {
+                    Text("Forgot your password?")
+                }
+            }
             TextButton(
-                { creating = !creating; model.clearError() },
+                { show(if (mode == Mode.SignIn) Mode.Create else Mode.SignIn) },
                 Modifier.fillMaxWidth(),
                 enabled = !state.loading,
             ) {
-                Text(if (creating) "I already have an account" else "Create a business account")
+                Text(
+                    when (mode) {
+                        Mode.SignIn -> "Create a business account"
+                        Mode.Create -> "I already have an account"
+                        Mode.Forgot -> "Back to sign in"
+                    },
+                )
             }
         }
     }

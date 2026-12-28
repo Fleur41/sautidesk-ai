@@ -84,6 +84,11 @@ class SautiDeskApi(
     suspend fun register(email: String, password: String, fullName: String, businessName: String) =
         signIn("/auth/register", json.encodeToString(RegisterRequest(email, password, fullName, businessName)))
 
+    /** Emails a link that opens the web dashboard. The reply does not tell whether the account exists. */
+    suspend fun forgotPassword(email: String) {
+        send("POST", "/auth/password/forgot", json.encodeToString(ForgotPasswordRequest(email)))
+    }
+
     suspend fun me(): User = json.decodeFromString(authorized("GET", "/auth/me"))
 
     suspend fun dashboard(): Dashboard = json.decodeFromString(authorized("GET", "/dashboard"))

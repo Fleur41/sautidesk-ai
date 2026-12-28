@@ -489,6 +489,19 @@ async def test_live_socket_streams_events(server, owner, clinic):
         assert closed.value.rcvd.code == 4401
 
 
+async def test_signing_out_ends_an_open_live_socket(server, owner, monkeypatch):
+    monkeypatch.setattr("app.api.v1.live.CHECK_SESSION_SECONDS", 0.05)
+    async with websockets.connect(f"ws://{server}/api/v1/live") as ws:
+        await ws.send(json.dumps({"token": owner.headers["Authorization"].split()[1]}))
+        assert json.loads(await ws.recv())["type"] == "ready"
+        with pytest.raises(TimeoutError):  # It stays open while the session is good.
+            await asyncio.wait_for(ws.recv(), 0.3)
+        assert (await owner.post("/auth/logout")).status_code == 204
+        with pytest.raises(websockets.ConnectionClosed) as closed:
+            await asyncio.wait_for(ws.recv(), 5)
+        assert closed.value.rcvd.code == 4401
+
+
 async def test_the_team_can_speak_on_a_live_call(server, owner, stranger, clinic):
     app.state.llm = model = ScriptedModel(
         say("Yes. Let me think about that", pause=30), say("Anything else?")

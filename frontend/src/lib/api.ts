@@ -139,6 +139,12 @@ export const api = {
   async register(body: Record<'email' | 'password' | 'full_name' | 'business_name', string>) {
     session.write(await send<Tokens>('POST', '/auth/register', body))
   },
+  forgotPassword: (email: string) => send<void>('POST', '/auth/password/forgot', { email }),
+  /** Ends every session, so this browser is signed out too. */
+  async resetPassword(token: string, password: string) {
+    await send<void>('POST', '/auth/password/reset', { token, password })
+    session.write(null)
+  },
   /** The server ends the session on every device. This browser is signed out even if that fails. */
   async logout() {
     await request('POST', '/auth/logout').catch(() => undefined)

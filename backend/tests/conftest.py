@@ -33,13 +33,15 @@ os.environ.update(
     FIREBASE_PROJECT_ID="",
     KISWAHILI_ENABLED="true",
     RUN_BACKGROUND_JOBS="false",
+    BREVO_API_KEY="",
+    EMAIL_FROM="",
 )
 
 import httpx  # noqa: E402
 import pytest  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
-from app.core.ratelimit import auth_limiter  # noqa: E402
+from app.core.ratelimit import auth_limiter, reset_email_limiter  # noqa: E402
 from app.database.session import Base, SessionFactory, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import AgentConfig, Business, Customer, Service  # noqa: E402
@@ -69,6 +71,7 @@ def schema():
 @pytest.fixture(autouse=True)
 async def clean():
     auth_limiter.hits.clear()
+    reset_email_limiter.hits.clear()
     app.state.background = BackgroundTasks()
     yield
     await app.state.background.drain(5)

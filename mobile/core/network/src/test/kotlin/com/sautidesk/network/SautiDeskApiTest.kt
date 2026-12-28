@@ -57,6 +57,10 @@ class SautiDeskApiTest {
                     body = request.body?.utf8()
                     MockResponse(body = AGENT)
                 }
+                "/api/v1/auth/password/forgot" -> {
+                    body = request.body?.utf8()
+                    MockResponse(code = 202, body = "null")
+                }
                 "/api/v1/auth/logout" -> error(503, "Busy")
                 else -> if (request.headers["Authorization"] == "Bearer fresh") {
                     MockResponse(body = USER)
@@ -134,6 +138,13 @@ class SautiDeskApiTest {
         val change = AppointmentChange(Instant.parse("2026-12-28T10:00:00.123456Z"), notes = "")
         assertEquals("Too long.", failure { api.changeAppointment("a1", change) }.message)
         assertEquals("""{"expected_updated_at":"2026-12-28T10:00:00.123456Z","notes":""}""", body)
+    }
+
+    @Test fun `a reset link can be asked for without signing in`() = runBlocking {
+        val api = api(MemoryStore())
+        api.forgotPassword("a@b.c")
+        assertEquals("""{"email":"a@b.c"}""", body)
+        assertFalse(api.signedIn.value)
     }
 
     @Test fun `clearing the team's number sends null and other changes leave it out`() = runBlocking {

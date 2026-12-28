@@ -1,16 +1,25 @@
+import logging
 import uuid
 from datetime import time, timedelta
 
+import httpx
 import jwt
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.errors import ConflictError, ForbiddenError, UnauthorizedError
+from app.core.errors import AppError, ConflictError, ForbiddenError, UnauthorizedError
+from app.core.ratelimit import reset_email_limiter
 from app.core.security import create_token, decode_token, hash_password, verify_password
+from app.database.session import SessionFactory
+from app.integrations.email import send_email
 from app.integrations.firebase import verify_firebase_token
 from app.models import AgentConfig, Business, OperatingHours, User
+
+logger = logging.getLogger(__name__)
+
+RESET_MINUTES = 30
 
 
 async def create_account(
@@ -80,6 +89,48 @@ async def user_from_local_token(session: AsyncSession, token: str, kind: str = "
     if user is None or user.token_version != claims.get("ver"):
         raise UnauthorizedError("Your session is invalid or has expired.")
     return user
+
+
+def reset_link(user: User) -> str:
+    """A link that works once: using it changes the token version, which the link contains."""
+    token = create_token("reset", user.id, timedelta(minutes=RESET_MINUTES), ver=user.token_version)
+    # Browsers do not send what follows "#", so the token stays out of server logs.
+    return f"{get_settings().dashboard_url}/reset-password#{token}"
+
+
+async def email_reset_link(email: str) -> None:
+    """Runs after the reply was sent, so its timing does not tell whether the account exists."""
+    async with SessionFactory() as session:
+        user = await session.scalar(select(User).where(User.email == email))
+    # Accounts without a password sign in with Firebase, which has its own reset.
+    if user is None or user.password_hash is None or not reset_email_limiter.allow(email):
+        return
+    try:
+        await send_email(
+            email,
+            "Choose a new SautiDesk AI password",
+            f"Hello {user.full_name},\n\n"
+            "Open this link to choose a new password. "
+            f"It works once, for {RESET_MINUTES} minutes:\n\n"
+            f"{reset_link(user)}\n\n"
+            "If you did not ask for this, ignore this email. Your password stays the same.\n",
+        )
+    except httpx.HTTPStatusError as exc:  # Neither the address nor the link belongs in the log.
+        logger.error("Brevo refused a password email: HTTP %s", exc.response.status_code)
+    except httpx.HTTPError as exc:
+        logger.error("Could not send a password email: %s", type(exc).__name__)
+
+
+async def reset_password(session: AsyncSession, token: str, password: str) -> None:
+    try:
+        user = await user_from_local_token(session, token, "reset")
+    except UnauthorizedError as exc:
+        raise AppError(
+            "This link has expired or was already used. Ask for a new one.", code="invalid_link"
+        ) from exc
+    user.password_hash = hash_password(password)
+    user.token_version += 1  # Signs out every device, and ends every other link.
+    await session.commit()
 
 
 def _is_firebase(token: str) -> bool:

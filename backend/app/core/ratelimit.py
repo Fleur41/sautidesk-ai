@@ -15,7 +15,10 @@ def client_address(request: Request) -> str:
 
 
 class RateLimiter:
-    """Sliding window per client IP, held in memory: limits apply per process."""
+    """Sliding window per key, held in memory: limits apply per process.
+
+    As a FastAPI dependency, the key is the visitor's address.
+    """
 
     def __init__(self, limit: int, window_seconds: int):
         self.limit = limit
@@ -23,17 +26,24 @@ class RateLimiter:
         self.hits: dict[str, deque[float]] = defaultdict(deque)
 
     async def __call__(self, request: Request) -> None:
+        if not self.allow(client_address(request)):
+            raise RateLimitedError("Too many attempts. Please wait a moment and try again.")
+
+    def allow(self, key: str) -> bool:
         now = time.monotonic()
         if len(self.hits) > 10_000:
             self.hits = defaultdict(
                 deque, {k: v for k, v in self.hits.items() if v and v[-1] > now - self.window}
             )
-        hits = self.hits[client_address(request)]
+        hits = self.hits[key]
         while hits and hits[0] <= now - self.window:
             hits.popleft()
         if len(hits) >= self.limit:
-            raise RateLimitedError("Too many attempts. Please wait a moment and try again.")
+            return False
         hits.append(now)
+        return True
 
 
 auth_limiter = RateLimiter(limit=10, window_seconds=60)
+# Per email address, so that nobody can flood a mailbox.
+reset_email_limiter = RateLimiter(limit=3, window_seconds=15 * 60)

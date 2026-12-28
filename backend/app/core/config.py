@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     firebase_project_id: str = ""
     local_auth_enabled: bool = True
 
+    # Both are needed to email password reset links. The sender must be verified at Brevo.
+    brevo_api_key: SecretStr = SecretStr("")
+    email_from: str = ""
+
     twilio_account_sid: str = ""
     twilio_auth_token: SecretStr = SecretStr("")
     twilio_validate_signatures: bool = True
@@ -120,6 +124,17 @@ class Settings(BaseSettings):
         if not value or value.startswith("your_"):
             return f"{name} is not set to a real key"
         return None
+
+    @property
+    def can_send_email(self) -> bool:
+        return bool(self.brevo_api_key.get_secret_value() and self.email_from)
+
+    @property
+    def dashboard_url(self) -> str:
+        """Where people open the web dashboard, for links in emails."""
+        if self.web_dir or not self.cors_origin_list:
+            return self.public_base_url
+        return self.cors_origin_list[0].rstrip("/")
 
     @property
     def websocket_base_url(self) -> str:

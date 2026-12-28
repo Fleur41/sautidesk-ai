@@ -240,6 +240,9 @@ data class Dashboard(
 )
 
 @Serializable
+internal data class ForgotPasswordRequest(val email: String)
+
+@Serializable
 internal data class LoginRequest(val email: String, val password: String)
 
 @Serializable

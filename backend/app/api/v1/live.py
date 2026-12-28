@@ -7,10 +7,13 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.core.errors import AppError
 from app.database.session import SessionFactory
+from app.models import User
 from app.services.auth import authenticate
 from app.services.events import bus
 
 router = APIRouter()
+
+CHECK_SESSION_SECONDS = 60
 
 
 @router.websocket("/live")
@@ -45,8 +48,25 @@ async def live(ws: WebSocket) -> None:
             while True:
                 await ws.receive_text()
 
-        tasks = [asyncio.create_task(forward()), asyncio.create_task(watch_for_close())]
+        async def watch_for_sign_out() -> None:
+            """Signing out or changing the password must also end what is already open."""
+            while True:
+                await asyncio.sleep(CHECK_SESSION_SECONDS)
+                async with SessionFactory() as session:
+                    current = await session.get(User, user.id)
+                if current is None or current.token_version != user.token_version:
+                    return
+
+        signed_out = asyncio.create_task(watch_for_sign_out())
+        tasks = [
+            asyncio.create_task(forward()),
+            asyncio.create_task(watch_for_close()),
+            signed_out,
+        ]
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        if signed_out.done() and not signed_out.exception():
+            with contextlib.suppress(RuntimeError):
+                await ws.close(code=4401, reason="unauthorized")
         for task in tasks:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError, WebSocketDisconnect, RuntimeError):

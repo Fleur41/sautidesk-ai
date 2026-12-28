@@ -13,6 +13,8 @@ cp .env.example .env      # set VITE_API_URL to the backend's address
 npm run dev               # http://localhost:5173
 ```
 
+**Forgot your password?** needs an email service; see the backend README.
+
 Sign in with the account the backend's seed command created, or create a business account.
 
 ## What works

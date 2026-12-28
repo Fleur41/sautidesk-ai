@@ -15,6 +15,7 @@ Create every account below **in your own name**. Do not reuse the previous owner
 | [Google AI Studio](https://aistudio.google.com/apikey) | The language model | Free with daily limits |
 | [Render](https://render.com) | The server and web dashboard | Free, but it falls asleep; see below |
 | [Twilio](https://www.twilio.com) | The phone number and calls | Trial credit, then paid per month and per minute |
+| [Brevo](https://www.brevo.com) | Password reset emails; optional | Free up to 300 emails a day |
 
 Limits and prices change, so check them before you rely on them.
 
@@ -47,7 +48,17 @@ You can skip this and add it later. Everything except real calls works without i
 2. Under Voice > Settings > Privacy & Security, accept the AI/ML addendum. Calls fail without it.
 3. Copy the Account SID and the Auth Token from the Console's home page.
 
-## 5. Put it online
+## 5. Set up password reset emails
+
+You can skip this too. Without it, you make reset links yourself; see "If someone forgets their password".
+
+1. On Brevo, add and confirm the address the emails should come from, under **Senders**.
+2. Create an API key and copy it.
+
+An address at Gmail or another free provider may land in spam. Your own domain, confirmed at Brevo, is
+more reliable.
+
+## 6. Put it online
 
 1. On Render, choose **New > Blueprint** and connect your copy of the repository. Render reads
    [render.yaml](../render.yaml).
@@ -57,6 +68,7 @@ You can skip this and add it later. Everything except real calls works without i
    | --- | --- |
    | `LLM_API_KEY` | The key from step 3 |
    | `DATABASE_URL` | The address from step 2 |
+   | `BREVO_API_KEY`, `EMAIL_FROM` | The key and the confirmed address from step 5, or leave empty |
    | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | From step 4, or leave empty |
    | `TWILIO_PHONE_NUMBER` | Your number with its `+` code, or leave empty |
    | `DEMO_PASSWORD` | At least 8 characters to create a demo clinic, or leave empty |
@@ -66,9 +78,9 @@ You can skip this and add it later. Everything except real calls works without i
    `https://sautidesk.onrender.com`. You should see the sign-in page.
 
 For the demo clinic, sign in as `demo@sautidesk.example` with your `DEMO_PASSWORD`. For your own
-business, choose **Create a business account**. Keep that password safe: there is no way to reset it yet.
+business, choose **Create a business account**.
 
-## 6. Connect the phone number
+## 7. Connect the phone number
 
 1. In Twilio, open your number and set both of these to **HTTP POST**:
    - A call comes in: `https://YOUR-ADDRESS/voice/incoming`
@@ -82,7 +94,7 @@ business, choose **Create a business account**. Keep that password safe: there i
 
 If a call fails, see the table in [backend/README.md](../backend/README.md#connect-a-real-phone-number).
 
-## 7. Build the Android app
+## 8. Build the Android app
 
 1. Make a signing key once. Android Studio includes `keytool`. It asks you to choose a password:
 
@@ -110,6 +122,19 @@ If a call fails, see the table in [backend/README.md](../backend/README.md#conne
 
 **Back up the key and its password somewhere safe.** Without them you cannot update an installed app.
 
+## If someone forgets their password
+
+With step 5 done, they choose **Forgot your password?** on the sign-in page of the website or the app.
+
+Without it, you make the link. First be sure who is asking, because the link gives access to the account:
+
+1. In Render, under **Environment**, add `RESET_PASSWORD_FOR` with their email address and save.
+2. When the server has restarted, copy the link from **Logs** and send it to them privately. It works
+   once, for 30 minutes.
+3. Remove `RESET_PASSWORD_FOR` again. Otherwise every restart writes a new link to the log.
+
+Changing a password signs out every device.
+
 ## Before real customers call
 
 - [ ] Make a test call in each language, and one that asks for a person.
@@ -122,7 +147,7 @@ If a call fails, see the table in [backend/README.md](../backend/README.md#conne
 
 - It has not been tried on a real phone line. Speech quality, reply speed and the Kiswahili voice are
   untested, and so are the Gemini settings above.
-- A forgotten password cannot be reset.
+- Password emails have not been tried with a real Brevo account.
 - The Android app has no push notifications and does not work offline.
 - Only one copy of the server may run, because live updates are kept in its memory.
 

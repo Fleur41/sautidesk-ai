@@ -1,15 +1,23 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from app.api.deps import Credentials, CurrentUser, DbSession
 from app.core.config import get_settings
-from app.core.errors import AppError, ForbiddenError, NotFoundError, UnauthorizedError
+from app.core.errors import (
+    AppError,
+    ForbiddenError,
+    NotFoundError,
+    UnauthorizedError,
+    UnavailableError,
+)
 from app.core.ratelimit import auth_limiter
 from app.integrations.firebase import verify_firebase_token
 from app.schemas.auth import (
     FirebaseRegisterRequest,
+    ForgotPasswordRequest,
     LoginRequest,
     RefreshRequest,
     RegisterRequest,
+    ResetPasswordRequest,
     TokenResponse,
     UserOut,
     UserUpdate,
@@ -43,6 +51,23 @@ async def login(body: LoginRequest, session: DbSession):
 async def refresh(body: RefreshRequest, session: DbSession):
     user = await service.user_from_local_token(session, body.refresh_token, "refresh")
     return service.issue_tokens(user)
+
+
+@router.post("/password/forgot", status_code=202, dependencies=local)
+async def forgot_password(body: ForgotPasswordRequest, request: Request) -> None:
+    """Email a reset link. The reply is the same whether or not the account exists."""
+    if not get_settings().can_send_email:
+        raise UnavailableError(
+            "This server cannot send email yet. Ask the person who runs it for a reset link.",
+            code="email_not_configured",
+        )
+    request.app.state.background.spawn(service.email_reset_link(body.email))
+
+
+@router.post("/password/reset", status_code=204, dependencies=local)
+async def reset_password(body: ResetPasswordRequest, session: DbSession):
+    """Set a new password with the token from a reset link, and sign out every device."""
+    await service.reset_password(session, body.token, body.password)
 
 
 @router.post("/firebase/register", response_model=UserOut, status_code=201, dependencies=limited)

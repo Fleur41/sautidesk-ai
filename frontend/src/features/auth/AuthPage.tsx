@@ -1,22 +1,25 @@
 import { useMutation } from '@tanstack/react-query'
-import { type ComponentProps, type SubmitEvent, useState } from 'react'
-import { Button, Field, FormError, inputStyle } from '../../components/ui'
+import { type SubmitEvent, useState } from 'react'
+import { Button, FormError } from '../../components/ui'
 import { api } from '../../lib/api'
+import { AuthLayout, Input, linkStyle } from './AuthLayout'
 
-function Input({ label, hint, ...props }: ComponentProps<'input'> & { label: string; hint?: string }) {
-  return (
-    <Field label={label} hint={hint}>
-      <input className={inputStyle} required {...props} />
-    </Field>
-  )
+type Mode = 'sign-in' | 'create' | 'forgot'
+
+const TEXT: Record<Mode, { title: string; button: string }> = {
+  'sign-in': { title: 'Welcome back', button: 'Sign in' },
+  create: { title: 'Create your account', button: 'Create account' },
+  forgot: { title: 'Forgot your password?', button: 'Send the link' },
 }
 
 export function AuthPage() {
-  const [creating, setCreating] = useState(false)
+  const [mode, setMode] = useState<Mode>('sign-in')
+  const creating = mode === 'create'
   const submit = useMutation({
     mutationFn: (form: FormData) => {
       const value = (name: string) => String(form.get(name) ?? '')
       const [email, password] = [value('email').trim(), value('password')]
+      if (mode === 'forgot') return api.forgotPassword(email)
       return creating
         ? api.register({ email, password, full_name: value('name'), business_name: value('business') })
         : api.login(email, password)
@@ -26,32 +29,26 @@ export function AuthPage() {
     event.preventDefault()
     submit.mutate(new FormData(event.currentTarget))
   }
+  const show = (next: Mode) => () => {
+    setMode(next)
+    submit.reset()
+  }
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-2">
-      <aside className="hidden flex-col justify-between bg-navy p-12 text-white lg:flex">
-        <p className="flex items-center gap-3 text-xl font-bold">
-          <img src="/logo.svg" alt="" className="size-10" /> SautiDesk AI
-        </p>
-        <div className="max-w-md">
-          <p className="text-4xl leading-tight font-bold">More than answering calls. Getting things done.</p>
-          <p className="mt-4 text-slate-300">
-            An AI receptionist that answers in English and Kiswahili, books appointments and keeps you informed.
-          </p>
-        </div>
-        <p className="text-sm text-slate-400">Your front desk, always switched on.</p>
-      </aside>
-      <main className="flex items-center justify-center p-6">
-        <form onSubmit={onSubmit} className="w-full max-w-sm space-y-4">
-          <img src="/logo.svg" alt="SautiDesk AI" className="size-12 lg:hidden" />
-          <h1 className="pb-2 text-2xl font-bold">{creating ? 'Create your account' : 'Welcome back'}</h1>
-          {creating && (
-            <>
-              <Input label="Your name" name="name" autoComplete="name" maxLength={120} />
-              <Input label="Business name" name="business" autoComplete="organization" maxLength={120} />
-            </>
-          )}
-          <Input label="Email" name="email" type="email" autoComplete="email" />
+    <AuthLayout>
+      <form onSubmit={onSubmit} className="space-y-4">
+        <h1 className="pb-2 text-2xl font-bold">{TEXT[mode].title}</h1>
+        {mode === 'forgot' && (
+          <p className="text-sm text-slate-600">We will email you a link to choose a new one.</p>
+        )}
+        {creating && (
+          <>
+            <Input label="Your name" name="name" autoComplete="name" maxLength={120} />
+            <Input label="Business name" name="business" autoComplete="organization" maxLength={120} />
+          </>
+        )}
+        <Input label="Email" name="email" type="email" autoComplete="email" />
+        {mode !== 'forgot' && (
           <Input
             label="Password"
             name="password"
@@ -61,22 +58,27 @@ export function AuthPage() {
             maxLength={128}
             hint={creating ? 'At least 8 characters.' : undefined}
           />
-          <FormError error={submit.error} />
-          <Button type="submit" className="w-full" loading={submit.isPending}>
-            {creating ? 'Create account' : 'Sign in'}
-          </Button>
-          <button
-            type="button"
-            className="min-h-10 w-full text-sm font-semibold text-brand"
-            onClick={() => {
-              setCreating(!creating)
-              submit.reset()
-            }}
-          >
-            {creating ? 'I already have an account' : 'Create a business account'}
+        )}
+        <FormError error={submit.error} />
+        {mode === 'forgot' && submit.isSuccess && (
+          <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
+            If that email has an account, a link is on its way. It works for 30 minutes. Check your spam folder too.
+          </p>
+        )}
+        <Button type="submit" className="w-full" loading={submit.isPending}>
+          {TEXT[mode].button}
+        </Button>
+        <div>
+          {mode === 'sign-in' && (
+            <button type="button" className={linkStyle} onClick={show('forgot')}>
+              Forgot your password?
+            </button>
+          )}
+          <button type="button" className={linkStyle} onClick={show(mode === 'sign-in' ? 'create' : 'sign-in')}>
+            {mode === 'sign-in' ? 'Create a business account' : creating ? 'I already have an account' : 'Back to sign in'}
           </button>
-        </form>
-      </main>
-    </div>
+        </div>
+      </form>
+    </AuthLayout>
   )
 }

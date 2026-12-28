@@ -6,11 +6,12 @@ from pydantic import AfterValidator, EmailStr, Field
 from app.schemas.common import ApiModel, Language, RequestModel, Text120
 
 Email = Annotated[EmailStr, AfterValidator(str.lower)]
+NewPassword = Annotated[str, Field(min_length=8, max_length=128)]
 
 
 class RegisterRequest(RequestModel):
     email: Email
-    password: str = Field(min_length=8, max_length=128)
+    password: NewPassword
     full_name: Text120
     business_name: Text120
 
@@ -23,6 +24,15 @@ class FirebaseRegisterRequest(RequestModel):
 class LoginRequest(RequestModel):
     email: Email
     password: str = Field(max_length=128)
+
+
+class ForgotPasswordRequest(RequestModel):
+    email: Email
+
+
+class ResetPasswordRequest(RequestModel):
+    token: str = Field(max_length=2000)
+    password: NewPassword
 
 
 class RefreshRequest(RequestModel):
