@@ -94,6 +94,17 @@ async def test_availability_matches_what_can_be_booked(owner, clinic):
     assert "10:00" not in times and "10:30" in times
 
 
+async def test_moving_a_booking_is_not_blocked_by_itself(owner, clinic):
+    booked = await owner.post("/appointments", json=booking(clinic, next_monday(10)))
+    params = {
+        "service_id": str(clinic["service"].id),
+        "day": next_monday().date().isoformat(),
+        "appointment_id": booked.json()["id"],
+    }
+    slots = (await owner.get("/appointments/availability", params=params)).json()["slots"]
+    assert "10:00" in [slot[11:16] for slot in slots]
+
+
 async def test_break_between_opening_hours(owner, clinic):
     hours = [
         {"weekday": 0, "opens_at": "08:00", "closes_at": "12:00"},

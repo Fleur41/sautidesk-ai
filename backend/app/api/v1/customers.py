@@ -121,11 +121,16 @@ async def list_appointments(
 
 @router.get("/appointments/availability", response_model=AvailabilityOut, tags=["appointments"])
 async def availability(
-    service_id: uuid.UUID, day: date, business: CurrentBusiness, session: DbSession
+    service_id: uuid.UUID,
+    day: date,
+    business: CurrentBusiness,
+    session: DbSession,
+    appointment_id: uuid.UUID | None = None,
 ):
+    """Free start times. Give `appointment_id` when moving a booking, so its own time counts."""
     booking = BookingService(session, business)
     service = await TenantRepository(session, business.id, Service).get(service_id)
-    slots: list[datetime] = await booking.available_slots(service, day)
+    slots: list[datetime] = await booking.available_slots(service, day, exclude=appointment_id)
     return {"service_id": service.id, "timezone": business.timezone, "slots": slots}
 
 
