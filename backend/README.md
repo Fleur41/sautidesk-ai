@@ -1,0 +1,68 @@
+# SautiDesk AI backend
+
+One FastAPI service for the phone agent, the web dashboard and the Android app. The design and its
+reasons are in [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md).
+
+## Run it
+
+Needs Python 3.11 or newer and PostgreSQL (`docker compose up -d postgres` from the repository root).
+
+```bash
+cd backend
+python3.11 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env            # then fill it in
+alembic upgrade head
+DEMO_PASSWORD='choose-one' TWILIO_PHONE_NUMBER=+14155550100 python -m scripts.seed
+uvicorn app.main:app --reload
+```
+
+API documentation: http://localhost:8000/docs
+
+## Test it
+
+```bash
+pytest          # starts its own embedded PostgreSQL, no Docker needed
+ruff check .
+```
+
+The tests cover full phone calls over real HTTP and WebSocket connections. Twilio and the language
+model are stand-ins, so they do not cover speech quality, reply speed or how well the model behaves.
+
+## Talk to the agent without a phone
+
+With the server running and a model key in `.env`:
+
+```bash
+python -m scripts.simulate_call --to +14155550100
+```
+
+`TWILIO_AUTH_TOKEN` can be any made-up value for this, but it must not be empty.
+
+## Connect a real phone number
+
+1. In the Twilio Console, under Voice > Settings > Privacy & Security, accept the AI/ML addendum.
+   ConversationRelay does not work without it.
+2. Start a tunnel: `cloudflared tunnel --url http://localhost:8000`. Put its https address in
+   `PUBLIC_BASE_URL` and restart the server.
+3. On your Twilio number, set both to HTTP POST:
+   - A call comes in: `<PUBLIC_BASE_URL>/voice/incoming`
+   - Call status changes: `<PUBLIC_BASE_URL>/voice/status`
+4. Run the seed command again with your number in `TWILIO_PHONE_NUMBER`, then call it.
+
+| What happens | Likely cause |
+| --- | --- |
+| "This number is not in service" | The number was not linked. Run the seed command with it. |
+| 403 in the server log | `PUBLIC_BASE_URL` or `TWILIO_AUTH_TOKEN` does not match Twilio. |
+| The call drops as it connects | Read the Twilio Console error log. Try `KISWAHILI_ENABLED=false`. |
+| "Refused a relay connection" in the log | The WebSocket signature did not match. Check `PUBLIC_BASE_URL`. |
+| "I'm having trouble right now" | The model request failed. The server log has the error type. |
+
+## Deploy
+
+Build `backend/Dockerfile`. It applies migrations on start and listens on `$PORT`.
+
+- Set `ENVIRONMENT=production`. The server then refuses to start with a weak `JWT_SECRET`, without
+  https, or with signature checks turned off.
+- Run **one** instance. Live updates and rate limits are held in memory.
+- Set `FORWARDED_ALLOW_IPS` to your proxy's address. Otherwise all users share one sign-in limit.
