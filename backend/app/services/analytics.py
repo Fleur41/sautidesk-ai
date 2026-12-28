@@ -5,12 +5,18 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import Date, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import AgentConfig, Appointment, Business, Call, Notification
+from app.models import AgentConfig, Appointment, Business, Call, Notification, Service
 from app.repositories.base import TenantRepository
 from app.services.booking import ACTIVE
 
 ANSWERED = ("in_progress", "completed", "escalated")
 MISSED = ("missed", "failed")
+
+
+def add_up(days: list[dict[str, Any]]) -> dict[str, int]:
+    return {
+        key: sum(day[key] for day in days) for key in ("calls", "answered", "missed", "bookings")
+    }
 
 
 class AnalyticsService:
@@ -112,9 +118,30 @@ class AnalyticsService:
             )
             return {key: count for key, count in rows}
 
+        made = (
+            Appointment.business_id == self.business.id,
+            Appointment.created_at >= datetime.combine(first, time.min, self.tz),
+        )
+        bookings = func.count().label("bookings")
+        top = await self.session.execute(
+            select(Service.id.label("service_id"), Service.name, bookings)
+            .join(Appointment, Appointment.service_id == Service.id)
+            .where(*made, Appointment.status != "cancelled")
+            .group_by(Service.id)
+            .order_by(bookings.desc(), Service.name)
+            .limit(5)
+        )
+        statuses = await self.session.execute(
+            select(Appointment.status, func.count()).where(*made).group_by(Appointment.status)
+        )
+        both = await self.daily(first - timedelta(days=days), today)
         average = await self.session.scalar(select(func.avg(Call.duration_seconds)).where(*window))
         return {
-            "days": await self.daily(first, today),
+            "days": both[days:],
+            "totals": add_up(both[days:]),
+            "previous_totals": add_up(both[:days]),
+            "top_services": [dict(row) for row in top.mappings()],
+            "bookings_by_status": {status: count for status, count in statuses},
             "average_duration_seconds": round(average or 0),
             "calls_by_language": await grouped(Call.language),
             "calls_by_outcome": await grouped(Call.outcome),

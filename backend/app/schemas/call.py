@@ -1,8 +1,10 @@
 import uuid
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from app.schemas.common import ApiModel, Language
+from pydantic import StringConstraints
+
+from app.schemas.common import ApiModel, Language, RequestModel
 from app.schemas.customer import CustomerOut
 
 CallStatus = Literal["in_progress", "completed", "escalated", "missed", "failed"]
@@ -24,10 +26,14 @@ class CallOut(ApiModel):
 
 class CallMessageOut(ApiModel):
     id: int
-    role: Literal["caller", "agent"]
+    role: Literal["caller", "agent", "staff"]
     text: str
     interrupted: bool
     created_at: datetime
+
+
+class SayRequest(RequestModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
 
 class CallActionOut(ApiModel):
@@ -84,8 +90,25 @@ class DailyStats(ApiModel):
     bookings: int
 
 
+class Totals(ApiModel):
+    calls: int
+    answered: int
+    missed: int
+    bookings: int
+
+
+class ServiceBookings(ApiModel):
+    service_id: uuid.UUID
+    name: str
+    bookings: int
+
+
 class AnalyticsOut(ApiModel):
     days: list[DailyStats]
+    totals: Totals
+    previous_totals: Totals  # The same number of days just before, to show the change.
+    top_services: list[ServiceBookings]  # Cancelled bookings are not counted.
+    bookings_by_status: dict[str, int]
     average_duration_seconds: int
     calls_by_language: dict[str, int]
     calls_by_outcome: dict[str, int]

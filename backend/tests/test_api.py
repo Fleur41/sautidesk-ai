@@ -274,3 +274,54 @@ async def test_old_transcripts_are_erased_only_when_asked(owner, clinic, monkeyp
     assert erased["messages"] == erased["actions"] == [] and erased["summary"] is None
     assert erased["status"] == "completed"
     assert (await owner.get(f"/calls/{recent}")).json()["messages"]
+
+
+async def test_customers_show_their_call_history(owner, clinic):
+    await add_call(clinic, "CA1", days_ago=3)
+    latest = await add_call(clinic, "CA2", days_ago=1)
+    async with SessionFactory() as session:
+        for call in await session.scalars(select(Call)):
+            call.customer_id = clinic["customer"].id
+        await session.commit()
+        started = (await session.get_one(Call, uuid.UUID(latest))).started_at
+    await owner.post("/customers", json={"name": "Never Called", "phone": "0712345678"})
+    grace, never = (await owner.get("/customers")).json()["items"]
+    assert grace["total_calls"] == 2
+    assert datetime.fromisoformat(grace["last_call_at"]) == started
+    assert (never["total_calls"], never["last_call_at"]) == (0, None)
+    assert (await owner.get(f"/customers/{grace['id']}")).json() == grace
+
+
+async def test_analytics_compare_periods_and_rank_services(owner, stranger, clinic):
+    await add_call(clinic, "CA1", days_ago=1)
+    for number, days_ago in enumerate((8, 9), start=2):
+        await add_call(clinic, f"CA{number}", days_ago=days_ago)
+    for hour in (9, 10):
+        start = next_monday(hour)
+        assert (await owner.post("/appointments", json=booking(clinic, start))).status_code == 201
+    first = (await owner.get("/appointments")).json()["items"][0]["id"]
+    await owner.patch(f"/appointments/{first}", json={"status": "cancelled"})
+    data = (await owner.get("/analytics", params={"days": 7})).json()
+    assert len(data["days"]) == 7
+    assert data["totals"] == {"calls": 1, "answered": 1, "missed": 0, "bookings": 2}
+    assert data["previous_totals"]["calls"] == 2
+    assert [(s["name"], s["bookings"]) for s in data["top_services"]] == [("Consultation", 1)]
+    assert data["bookings_by_status"] == {"cancelled": 1, "confirmed": 1}
+    assert (await stranger.get("/analytics")).json()["top_services"] == []
+
+
+async def test_booking_alerts_can_be_turned_off(owner, clinic):
+    assert (await owner.patch("/business", json={"notify_bookings": False})).status_code == 200
+    await owner.post("/appointments", json=booking(clinic, next_monday(9)))
+    assert (await owner.get("/notifications")).json()["total"] == 0
+    await owner.patch("/business", json={"notify_bookings": True})
+    await owner.post("/appointments", json=booking(clinic, next_monday(10)))
+    assert (await owner.get("/notifications")).json()["total"] == 1
+
+
+async def test_kiswahili_cannot_be_first_and_off(owner):
+    assert (await owner.patch("/agent", json={"default_language": "sw"})).status_code == 200
+    refused = await owner.patch("/agent", json={"kiswahili_enabled": False})
+    assert refused.json()["error"]["code"] == "language_off"
+    both = {"kiswahili_enabled": False, "default_language": "en"}
+    assert (await owner.patch("/agent", json=both)).json()["kiswahili_enabled"] is False

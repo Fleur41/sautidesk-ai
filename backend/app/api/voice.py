@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Response, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
 
 from app.agents.prompt import build_system
-from app.agents.session import CallSession, summarize_call
+from app.agents.session import LIVE_SESSIONS, CallSession, summarize_call
 from app.agents.tools import ToolContext
 from app.api.deps import DbSession
 from app.core.config import get_settings
@@ -37,6 +37,11 @@ router = APIRouter(prefix="/voice", tags=["twilio"], include_in_schema=False)
 TwilioForm = Annotated[dict[str, str], Depends(verified_form)]
 
 
+def languages_for(agent: AgentConfig) -> tuple[str, ...]:
+    """The server can switch Kiswahili off for everyone, and each business for itself."""
+    return ("en", "sw") if get_settings().kiswahili_enabled and agent.kiswahili_enabled else ("en",)
+
+
 def twiml(body: str) -> Response:
     return Response(body, media_type="application/xml")
 
@@ -44,7 +49,6 @@ def twiml(body: str) -> Response:
 @router.post("/incoming")
 async def incoming(form: TwilioForm, session: DbSession) -> Response:
     """A call came in. Work out which business was dialled and connect the agent."""
-    settings = get_settings()
     business = await session.scalar(
         select(Business).where(Business.twilio_number == form.get("To", ""))
     )
@@ -52,7 +56,8 @@ async def incoming(form: TwilioForm, session: DbSession) -> Response:
         logger.warning("Call to a number with no business: %s", mask_phone(form.get("To")))
         return twiml(say_twiml("Sorry, this number is not in service."))
     agent = await session.get_one(AgentConfig, business.id)
-    language = agent.default_language if settings.kiswahili_enabled else "en"
+    languages = languages_for(agent)
+    language = agent.default_language if agent.default_language in languages else "en"
     call = await start_call(
         session,
         business,
@@ -72,7 +77,11 @@ async def incoming(form: TwilioForm, session: DbSession) -> Response:
     # Ties the relay connection to this call. Twilio echoes it back in the setup message.
     token = create_token("relay", call.id, timedelta(minutes=5))
     hints = [business.name, agent.agent_name, "Kiswahili", "Swahili", *(s.name for s in services)]
-    return twiml(relay_twiml(token=token, language=language, voice=agent.voice, hints=hints))
+    return twiml(
+        relay_twiml(
+            token=token, language=language, languages=languages, voice=agent.voice, hints=hints
+        )
+    )
 
 
 async def open_session(ws: WebSocket, call_id: uuid.UUID) -> CallSession | None:
@@ -104,7 +113,7 @@ async def open_session(ws: WebSocket, call_id: uuid.UUID) -> CallSession | None:
             call_id=call.id,
             customer_id=call.customer_id,
             language=call.language,
-            languages=("en", "sw") if get_settings().kiswahili_enabled else ("en",),
+            languages=languages_for(agent),
         ),
         llm=ws.app.state.llm,
         send=ws.send_json,
@@ -143,6 +152,7 @@ async def relay(ws: WebSocket) -> None:
     status = "completed"
     listener: asyncio.Task | None = None
     ended = asyncio.create_task(session.ended.wait())
+    LIVE_SESSIONS[call_id] = session
     try:
         await session.greet()
         listener = asyncio.create_task(listen())
@@ -161,6 +171,7 @@ async def relay(ws: WebSocket) -> None:
         logger.exception("Relay failed on call %s", call_id)
         status = "failed"
     finally:
+        LIVE_SESSIONS.pop(call_id, None)
         for task in (listener, ended):
             if task:
                 task.cancel()

@@ -3,10 +3,10 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
-from sqlalchemy import or_
+from sqlalchemy import func, or_, select
 
 from app.api.deps import CurrentBusiness, DbSession, Paging
-from app.models import Appointment, Customer, Service
+from app.models import Appointment, Call, Customer, Service
 from app.repositories.base import TenantRepository
 from app.schemas.common import AwareTime, Page
 from app.schemas.customer import (
@@ -18,6 +18,7 @@ from app.schemas.customer import (
     CustomerCreate,
     CustomerOut,
     CustomerUpdate,
+    CustomerWithHistory,
 )
 from app.services.booking import BookingService
 from app.services.customers import CustomerService
@@ -25,7 +26,19 @@ from app.services.customers import CustomerService
 router = APIRouter()
 
 
-@router.get("/customers", response_model=Page[CustomerOut], tags=["customers"])
+async def add_history(session: DbSession, customers: list[Customer]) -> None:
+    """Fill in the call history that CustomerWithHistory shows, with one query for them all."""
+    rows = await session.execute(
+        select(Call.customer_id, func.count(), func.max(Call.started_at))
+        .where(Call.customer_id.in_([customer.id for customer in customers]))
+        .group_by(Call.customer_id)
+    )
+    history = {id_: (count, last) for id_, count, last in rows}
+    for customer in customers:
+        customer.total_calls, customer.last_call_at = history.get(customer.id, (0, None))
+
+
+@router.get("/customers", response_model=Page[CustomerWithHistory], tags=["customers"])
 async def list_customers(
     business: CurrentBusiness,
     session: DbSession,
@@ -45,9 +58,11 @@ async def list_customers(
             )
         )
     order = Customer.name if sort == "name" else Customer.created_at.desc()
-    return await TenantRepository(session, business.id, Customer).page(
+    page = await TenantRepository(session, business.id, Customer).page(
         paging, *where, order_by=order
     )
+    await add_history(session, page["items"])
+    return page
 
 
 @router.post("/customers", response_model=CustomerOut, status_code=201, tags=["customers"])
@@ -57,9 +72,11 @@ async def create_customer(body: CustomerCreate, business: CurrentBusiness, sessi
     return customer
 
 
-@router.get("/customers/{customer_id}", response_model=CustomerOut, tags=["customers"])
+@router.get("/customers/{customer_id}", response_model=CustomerWithHistory, tags=["customers"])
 async def read_customer(customer_id: uuid.UUID, business: CurrentBusiness, session: DbSession):
-    return await TenantRepository(session, business.id, Customer).get(customer_id)
+    customer = await TenantRepository(session, business.id, Customer).get(customer_id)
+    await add_history(session, [customer])
+    return customer
 
 
 @router.patch("/customers/{customer_id}", response_model=CustomerOut, tags=["customers"])

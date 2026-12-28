@@ -59,7 +59,7 @@ async def send_reminders() -> int:
             who = appointment.customer.name or appointment.customer.phone
             notify(
                 session,
-                business.id,
+                business,
                 "appointment_reminder",
                 f"Coming up at {when:%H:%M}",
                 f"{who}: {appointment.service.name}",

@@ -166,4 +166,8 @@ async def update_agent(body: AgentUpdate, business: CurrentBusiness, session: Db
     """Changes apply from the next call."""
     agent = await session.get_one(AgentConfig, business.id)
     apply_changes(agent, body.model_dump(exclude_unset=True), business.country)
+    if agent.default_language == "sw" and not agent.kiswahili_enabled:
+        raise AppError(
+            "Turn Kiswahili on, or make English the first language.", code="language_off"
+        )
     return await save(session, agent)

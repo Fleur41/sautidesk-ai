@@ -2,7 +2,7 @@ import uuid
 from datetime import time
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String, Text, Time
+from sqlalchemy import CheckConstraint, ForeignKey, Numeric, String, Text, Time, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.session import Base
@@ -24,6 +24,9 @@ class Business(IdMixin, TimestampMixin, Base):
     # How many appointments can run at the same time (chairs, rooms, staff).
     capacity: Mapped[int] = mapped_column(default=1)
     twilio_number: Mapped[str | None] = mapped_column(String(20), unique=True)
+    # Which alerts the team wants. A caller asking for a person is always announced.
+    notify_calls: Mapped[bool] = mapped_column(default=True, server_default=true())
+    notify_bookings: Mapped[bool] = mapped_column(default=True, server_default=true())
 
 
 class OperatingHours(IdMixin, TenantMixin, Base):
@@ -66,6 +69,7 @@ class AgentConfig(TimestampMixin, Base):
     greeting: Mapped[str] = mapped_column(String(400), default="")
     greeting_sw: Mapped[str] = mapped_column(String(400), default="")
     default_language: Mapped[str] = mapped_column(String(2), default="en")
+    kiswahili_enabled: Mapped[bool] = mapped_column(default=True, server_default=true())
     voice: Mapped[str] = mapped_column(String(20), default="default")
     knowledge: Mapped[str] = mapped_column(Text, default="")
     escalation_phone: Mapped[str | None] = mapped_column(String(20))

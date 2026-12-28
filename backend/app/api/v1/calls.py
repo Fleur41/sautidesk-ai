@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import delete, or_, update
 from sqlalchemy.orm import selectinload
 
+from app.agents.session import LIVE_SESSIONS
 from app.api.deps import CurrentBusiness, DbSession, OwnerOnly, Paging
 from app.core.errors import ConflictError
 from app.integrations.twilio import hang_up
@@ -18,6 +19,7 @@ from app.schemas.call import (
     CallStatus,
     DashboardOut,
     NotificationOut,
+    SayRequest,
     UnreadCount,
 )
 from app.schemas.common import AwareTime, Language, Page
@@ -102,6 +104,17 @@ async def end_call(call_id: uuid.UUID, business: CurrentBusiness, session: DbSes
     if call.ended_at is not None:
         raise ConflictError("This call has already ended.")
     await hang_up(call.twilio_call_sid)
+
+
+@router.post("/calls/{call_id}/say", status_code=204, tags=["calls"])
+async def say_on_call(
+    call_id: uuid.UUID, body: SayRequest, business: CurrentBusiness, session: DbSession
+):
+    """Speak a typed line to the caller. The agent stops, hears about it, and carries on after."""
+    call = await TenantRepository(session, business.id, Call).get(call_id)
+    live = LIVE_SESSIONS.get(call.id)
+    if live is None or not await live.staff_says(body.text):
+        raise ConflictError("This call is not connected any more.")
 
 
 @router.get("/notifications", response_model=Page[NotificationOut], tags=["notifications"])

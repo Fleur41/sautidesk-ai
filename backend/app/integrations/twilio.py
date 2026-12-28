@@ -58,7 +58,9 @@ def relay_signature_ok(ws: WebSocket) -> bool:
     )
 
 
-def relay_twiml(*, token: str, language: str, voice: str, hints: list[str]) -> str:
+def relay_twiml(
+    *, token: str, language: str, languages: tuple[str, ...], voice: str, hints: list[str]
+) -> str:
     settings = get_settings()
     response = VoiceResponse()
     connect = Connect(action=f"{settings.public_base_url}/voice/session-ended", method="POST")
@@ -71,7 +73,7 @@ def relay_twiml(*, token: str, language: str, voice: str, hints: list[str]) -> s
         hints=",".join(hint.replace(",", " ") for hint in hints),
     )
     relay.language(code=LOCALES["en"], transcription_provider="Deepgram", **ENGLISH_VOICES[voice])
-    if settings.kiswahili_enabled:
+    if "sw" in languages:
         # Of the providers ConversationRelay offers, Google documents sw-KE for both directions.
         relay.language(
             code=LOCALES["sw"],

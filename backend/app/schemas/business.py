@@ -24,6 +24,8 @@ class BusinessOut(ApiModel):
     slot_minutes: int
     capacity: int
     twilio_number: str | None
+    notify_calls: bool
+    notify_bookings: bool
     updated_at: datetime
 
 
@@ -35,6 +37,8 @@ class BusinessUpdate(RequestModel):
     timezone: str | None = None
     slot_minutes: int | None = Field(None, ge=5, le=240)
     capacity: int | None = Field(None, ge=1, le=100)
+    notify_calls: bool | None = None
+    notify_bookings: bool | None = None
 
     @field_validator("timezone")
     @classmethod
@@ -111,6 +115,7 @@ class AgentOut(ApiModel):
     greeting: str
     greeting_sw: str
     default_language: Language
+    kiswahili_enabled: bool
     voice: VoiceChoice
     knowledge: str
     escalation_phone: str | None
@@ -123,6 +128,7 @@ class AgentUpdate(RequestModel):
     greeting: str | None = Field(None, max_length=400)
     greeting_sw: str | None = Field(None, max_length=400)
     default_language: Language | None = None
+    kiswahili_enabled: bool | None = None
     voice: VoiceChoice | None = None
     knowledge: str | None = Field(None, max_length=20000)
     escalation_phone: PhoneInput | None = None

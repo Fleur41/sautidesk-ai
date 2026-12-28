@@ -487,3 +487,37 @@ async def test_live_socket_streams_events(server, owner, clinic):
         with pytest.raises(websockets.ConnectionClosed) as closed:
             await ws.recv()
         assert closed.value.rcvd.code == 4401
+
+
+async def test_the_team_can_speak_on_a_live_call(server, owner, stranger, clinic):
+    app.state.llm = model = ScriptedModel(
+        say("Yes. Let me think about that", pause=30), say("Anything else?")
+    )
+    async with call(server) as phone:
+        call_id = (await owner.get("/dashboard")).json()["live_calls"][0]["id"]
+        line = {"text": "This is Sam. We can fit you in today."}
+        assert (await stranger.post(f"/calls/{call_id}/say", json=line)).status_code == 404
+        await phone.speak("Is there really nothing today?")
+        assert (await phone.receive())["token"] == "Yes."
+        assert (await owner.post(f"/calls/{call_id}/say", json=line)).status_code == 204
+        assert await phone.hear() == line["text"]
+        await phone.speak("Great")
+        assert await phone.hear() == "Anything else?"
+        assert "team member" in model.requests[-1][-1]["content"]
+    record = await finished_call(owner)
+    assert [m["text"] for m in record["messages"] if m["role"] == "staff"] == [line["text"]]
+    assert (await owner.post(f"/calls/{call_id}/say", json=line)).status_code == 409
+
+
+async def test_a_business_can_answer_in_english_only(server, owner, clinic):
+    await set_agent(clinic["business"].id, kiswahili_enabled=False)
+    relay = (await dial(server)).find("Connect/ConversationRelay")
+    assert [x.get("code") for x in relay.findall("Language")] == ["en-US"]
+
+
+async def test_missed_call_alerts_can_be_turned_off(server, owner, clinic):
+    await owner.patch("/business", json={"notify_calls": False})
+    await dial(server)
+    await webhook(server, "/voice/status", CallSid="CA1", CallStatus="completed")
+    assert (await owner.get("/calls")).json()["items"][0]["status"] == "missed"
+    assert (await owner.get("/notifications")).json()["total"] == 0

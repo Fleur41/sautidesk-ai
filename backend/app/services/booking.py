@@ -216,7 +216,7 @@ class BookingService:
         who = appointment.customer.name or appointment.customer.phone
         notify(
             self.session,
-            self.business.id,
+            self.business,
             type_,
             title,
             f"{who}: {appointment.service.name}, {when:%a %d %b at %H:%M}",

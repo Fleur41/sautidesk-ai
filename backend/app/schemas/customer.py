@@ -45,6 +45,11 @@ class CustomerOut(ApiModel):
     updated_at: datetime
 
 
+class CustomerWithHistory(CustomerOut):
+    total_calls: int
+    last_call_at: datetime | None
+
+
 class AppointmentCreate(RequestModel):
     customer_id: uuid.UUID
     service_id: uuid.UUID

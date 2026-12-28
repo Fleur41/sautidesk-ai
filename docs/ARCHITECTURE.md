@@ -72,15 +72,26 @@ If the model fails, the caller hears an apology. After two failures in a row the
 
 ## Design
 
-From `images/SautiDesk_AI_Android_UI_Reference.pdf`: midnight navy background, teal for main actions
+Android, from `images/SautiDesk_AI_Android_UI_Reference.pdf`: midnight navy background, teal for main actions
 and live states, lime used sparingly, rounded cards. Bottom navigation: Home, Calls, Bookings,
-Settings. Web and Android share the same colour tokens.
+Settings.
+
+Web, from `images/SautiDesk_AI_React_Web_UI_Reference.pdf`: navy sidebar, light workspace, teal
+highlights, blue main actions. Pages: Dashboard, Live Calls, Call History, Appointments, Customers,
+Agent Settings, Notifications, Analytics.
+
+Left out because Twilio ConversationRelay gives us text and not audio: muting, holding and voice
+preview. Instead of listening in, the team reads the live transcript and can type a line for the
+agent's voice to say.
 
 | Screen | Endpoints |
 | --- | --- |
 | Home | `/dashboard`, `/live` |
-| Calls | `/calls`, `/calls/{id}` (read, delete), `/calls/{id}/end`, `/live` |
+| Calls | `/calls`, `/calls/{id}` (read, delete), `/calls/{id}/end`, `/calls/{id}/say`, `/live` |
 | Bookings | `/appointments`, `/appointments/availability`, `/customers` |
+| Customers (web) | `/customers`, `/calls?customer_id=`, `/appointments?customer_id=` |
+| Analytics (web) | `/analytics?days=` |
+| Notifications | `/notifications`; alert choices are on `/business` |
 | Settings | `/agent`, `/business`, `/business/hours`, `/business/faqs`, `/services` |
 
 Android modules so far: `app`; `core` (designsystem, network); `feature` (auth, dashboard). Calls,

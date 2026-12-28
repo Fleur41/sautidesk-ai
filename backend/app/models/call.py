@@ -47,7 +47,7 @@ class CallMessage(Base):
     call_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("calls.id", ondelete="CASCADE"), index=True
     )
-    role: Mapped[str] = mapped_column(String(10))  # caller | agent
+    role: Mapped[str] = mapped_column(String(10))  # caller | agent | staff
     text: Mapped[str] = mapped_column(Text)
     interrupted: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

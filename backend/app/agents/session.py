@@ -15,11 +15,13 @@ Three rules shape the code:
 import asyncio
 import json
 import logging
+import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 import anthropic
 import httpx
+from fastapi import WebSocketDisconnect
 from sqlalchemy.orm import selectinload
 
 from app.agents.claims import is_false_claim, split_sentences
@@ -41,6 +43,9 @@ UNHEARD = (
     "The caller did not hear the end of your last reply, because it said a change was saved before "
     "it was. Tell them the real result."
 )
+
+# Calls connected to this process, so the team can join in. See POST /calls/{id}/say.
+LIVE_SESSIONS: dict[uuid.UUID, "CallSession"] = {}
 
 Send = Callable[[dict], Awaitable[None]]
 
@@ -109,6 +114,21 @@ class CallSession:
         text = self._phrase(phrase)
         await self._say(text)
         await self._hang_up_after(text)
+
+    async def staff_says(self, text: str) -> bool:
+        """Speak a line typed by the team, in place of whatever the agent was saying."""
+        if self.ctx.next_step == "transfer" or self.ended.is_set():
+            return False
+        await self._cancel(self._closing)
+        self.ctx.next_step = None
+        await self._cancel(self._turn)
+        try:
+            await self._say(text, record=False)
+        except (RuntimeError, WebSocketDisconnect):
+            return False  # The caller hung up a moment ago.
+        self._record("staff", text)
+        self._notes.append(f'A team member joined in and told the caller: "{text}"')
+        return True
 
     async def _caller_said(self, text: str) -> None:
         if self.ctx.next_step == "transfer":
@@ -354,7 +374,7 @@ class CallSession:
                         },
                     )
                     await session.commit()
-                    if kind == "agent":
+                    if kind != "caller":
                         last_agent_message = message.id
             except Exception:
                 logger.exception("Could not save a transcript line for %s", self.ctx.call_id)

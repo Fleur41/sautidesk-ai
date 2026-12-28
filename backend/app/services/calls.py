@@ -58,6 +58,7 @@ async def finish_call(session: AsyncSession, call_id: uuid.UUID, status: str) ->
     call.duration_seconds = max(0, int((now - call.started_at).total_seconds()))
     if call.status in ("missed", "failed"):
         title = "Missed call" if call.status == "missed" else "Call dropped"
-        notify(session, call.business_id, "missed_call", title, call.from_number, call_id=call.id)
+        business = await session.get_one(Business, call.business_id)
+        notify(session, business, "missed_call", title, call.from_number, call_id=call.id)
     announce_call(session, call)
     return True

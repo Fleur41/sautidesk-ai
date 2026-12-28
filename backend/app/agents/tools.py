@@ -342,7 +342,7 @@ async def escalate_to_human(
     call.escalation_reason = args.reason[:1000]
     notify(
         session,
-        business.id,
+        business,
         "escalation",
         "A caller needs a person",
         f"{call.from_number}: {call.escalation_reason}",
