@@ -4,8 +4,31 @@ export type Page<T> = { items: T[]; total: number; page: number; page_size: numb
 export type Language = 'en' | 'sw'
 
 export type User = { id: string; email: string; full_name: string; role: string }
-export type Business = { id: string; name: string; timezone: string; twilio_number: string | null }
+export type Business = { id: string; name: string; timezone: string; currency: string; twilio_number: string | null }
 export type Customer = { id: string; name: string; phone: string; email: string | null }
+
+export type CustomerProfile = Customer & {
+  language: Language
+  notes: string
+  created_at: string
+  total_calls: number
+  last_call_at: string | null
+}
+
+export type Service = { id: string; name: string; duration_minutes: number; price: string | null; active: boolean }
+export type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'no_show'
+export type Appointment = {
+  id: string
+  customer: Customer
+  service: Service
+  call_id: string | null
+  starts_at: string
+  ends_at: string
+  status: AppointmentStatus
+  source: 'staff' | 'agent'
+  notes: string
+  updated_at: string
+}
 
 export type CallStatus = 'in_progress' | 'completed' | 'escalated' | 'missed' | 'failed'
 export type Call = {

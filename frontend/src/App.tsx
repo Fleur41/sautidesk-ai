@@ -10,6 +10,9 @@ const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
 const LiveCallsPage = lazy(() => import('./features/calls/LiveCallsPage'))
 const CallHistoryPage = lazy(() => import('./features/calls/CallHistoryPage'))
 const CallPage = lazy(() => import('./features/calls/CallPage'))
+const AppointmentsPage = lazy(() => import('./features/appointments/AppointmentsPage'))
+const CustomersPage = lazy(() => import('./features/customers/CustomersPage'))
+const CustomerPage = lazy(() => import('./features/customers/CustomerPage'))
 const NotificationsPage = lazy(() => import('./features/notifications/NotificationsPage'))
 
 export function App() {
@@ -22,6 +25,9 @@ export function App() {
         <Route path="live" element={<LiveCallsPage />} />
         <Route path="calls" element={<CallHistoryPage />} />
         <Route path="calls/:id" element={<CallPage />} />
+        <Route path="appointments" element={<AppointmentsPage />} />
+        <Route path="customers" element={<CustomersPage />} />
+        <Route path="customers/:id" element={<CustomerPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route
           path="*"

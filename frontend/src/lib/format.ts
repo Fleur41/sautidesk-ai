@@ -1,4 +1,4 @@
-import type { Call } from './types'
+import type { Call, Customer } from './types'
 
 export function duration(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds))
@@ -33,5 +33,10 @@ export function words(code: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
+export const customerName = (customer: Customer) => customer.name || customer.phone
 export const callerName = (call: Call) => call.customer?.name || call.from_number
 export const LANGUAGES = { en: 'English', sw: 'Kiswahili' }
+
+export function money(amount: string, currency: string): string {
+  return new Intl.NumberFormat('en', { style: 'currency', currency, trailingZeroDisplay: 'stripIfInteger' }).format(Number(amount))
+}

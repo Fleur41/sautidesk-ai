@@ -1,5 +1,5 @@
-import { LoaderCircle, TriangleAlert, type LucideIcon } from 'lucide-react'
-import { type ComponentProps, type ReactNode, useEffect, useRef } from 'react'
+import { LoaderCircle, Search, TriangleAlert, X, type LucideIcon } from 'lucide-react'
+import { type ComponentProps, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
 export function Card({ className = '', ...props }: ComponentProps<'section'>) {
   return (
@@ -54,6 +54,31 @@ export function Button({
 
 export const inputStyle =
   'min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm placeholder:text-muted'
+
+/** Reports what was typed after a short pause, so each key press does not start a search. */
+export function SearchBox({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const [typed, setTyped] = useState(value)
+  useEffect(() => setTyped(value), [value])
+  useEffect(() => {
+    if (typed === value) return
+    const timer = setTimeout(() => onChange(typed), 300)
+    return () => clearTimeout(timer)
+  })
+  return (
+    <label className="relative block">
+      <span className="sr-only">{label}</span>
+      <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+      <input
+        type="search"
+        className={`${inputStyle} pl-9`}
+        placeholder={label}
+        maxLength={100}
+        value={typed}
+        onChange={(event) => setTyped(event.target.value)}
+      />
+    </label>
+  )
+}
 
 const TONES = {
   good: 'bg-emerald-50 text-emerald-800',
@@ -125,7 +150,57 @@ export function Pagination({ page, pageSize, total, onChange }: { page: number; 
   )
 }
 
-/** Asks before something that cannot be undone. The browser's dialog keeps the focus inside it. */
+/** The browser's own dialog keeps the focus inside it, and gives it back when it closes. */
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  useLayoutEffect(() => {
+    const element = dialog.current
+    element?.showModal()
+    return () => element?.close()
+  }, [])
+  return (
+    <dialog
+      ref={dialog}
+      onClose={(event) => {
+        if (!event.currentTarget.open) onClose()
+      }}
+      aria-labelledby={titleId}
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl p-6 text-ink shadow-xl backdrop:bg-navy/50"
+    >
+      <div className="mb-4 flex items-start justify-between gap-4">
+        <h2 id={titleId} className="text-lg font-bold">
+          {title}
+        </h2>
+        <button type="button" onClick={onClose} aria-label="Close" className="-m-1.5 rounded-lg p-1.5 text-muted hover:bg-canvas">
+          <X className="size-5" aria-hidden />
+        </button>
+      </div>
+      {children}
+    </dialog>
+  )
+}
+
+export function FormError({ error }: { error: Error | null }) {
+  return error ? (
+    <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+      {error.message}
+    </p>
+  ) : null
+}
+
+/** A label around one input, select or textarea. */
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="block text-sm font-medium">
+      <span className="mb-1.5 block">{label}</span>
+      {children}
+      {hint && <span className="mt-1 block text-xs font-normal text-muted">{hint}</span>}
+    </label>
+  )
+}
+
+/** Asks before something that cannot be undone. */
 export function ConfirmDialog({
   title,
   children,
@@ -143,34 +218,18 @@ export function ConfirmDialog({
   onConfirm: () => void
   onClose: () => void
 }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    dialog.current?.showModal()
-  }, [])
   return (
-    <dialog
-      ref={dialog}
-      onClose={onClose}
-      aria-labelledby="confirm-title"
-      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl p-6 text-ink shadow-xl backdrop:bg-navy/50"
-    >
-      <h2 id="confirm-title" className="text-lg font-bold">
-        {title}
-      </h2>
-      <div className="mt-2 text-sm text-muted">{children}</div>
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-red-700">
-          {error.message}
-        </p>
-      )}
+    <Dialog title={title} onClose={onClose}>
+      <div className="mb-4 text-sm text-muted">{children}</div>
+      <FormError error={error} />
       <div className="mt-6 flex justify-end gap-2">
-        <Button kind="secondary" onClick={() => dialog.current?.close()}>
+        <Button kind="secondary" onClick={onClose}>
           Keep
         </Button>
         <Button kind="danger" loading={busy} onClick={onConfirm}>
           {action}
         </Button>
       </div>
-    </dialog>
+    </Dialog>
   )
 }

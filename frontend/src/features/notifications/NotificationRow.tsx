@@ -24,6 +24,9 @@ export function NotificationRow({ item }: { item: Notification }) {
   const markRead = () => {
     if (!item.read_at) read.mutate()
   }
+  const link = item.data.appointment_id
+    ? `/appointments?open=${item.data.appointment_id}`
+    : item.data.call_id && `/calls/${item.data.call_id}`
   return (
     <li className="flex items-start gap-3 py-3">
       <span className={`rounded-full p-2 ${colour}`}>
@@ -31,8 +34,8 @@ export function NotificationRow({ item }: { item: Notification }) {
       </span>
       <div className="min-w-0 flex-1 text-sm">
         <p className={item.read_at ? '' : 'font-semibold'}>
-          {item.data.call_id ? (
-            <Link to={`/calls/${item.data.call_id}`} onClick={markRead} className="hover:underline">
+          {link ? (
+            <Link to={link} onClick={markRead} className="hover:underline">
               {item.title}
             </Link>
           ) : (

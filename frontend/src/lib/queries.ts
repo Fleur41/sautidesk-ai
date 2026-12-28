@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './api'
-import type { Business, Dashboard, User } from './types'
+import type { Business, Dashboard, Service, User } from './types'
 
 const RARELY_CHANGES = 5 * 60_000
 
@@ -9,6 +9,15 @@ export const useUser = () =>
 
 export const useBusiness = () =>
   useQuery({ queryKey: ['business'], queryFn: () => api.get<Business>('/business'), staleTime: RARELY_CHANGES })
+
+export const useServices = () =>
+  useQuery({ queryKey: ['services'], queryFn: () => api.get<Service[]>('/services') })
+
+/** For after a change: fetch again everything shown under these keys. */
+export function useRefresh() {
+  const client = useQueryClient()
+  return (...keys: string[]) => Promise.all(keys.map((key) => client.invalidateQueries({ queryKey: [key] })))
+}
 
 export const useDashboard = () =>
   useQuery({ queryKey: ['dashboard'], queryFn: () => api.get<Dashboard>('/dashboard') })

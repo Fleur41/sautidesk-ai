@@ -1,15 +1,13 @@
 import { useMutation } from '@tanstack/react-query'
 import { type ComponentProps, type SubmitEvent, useState } from 'react'
-import { Button, inputStyle } from '../../components/ui'
+import { Button, Field, FormError, inputStyle } from '../../components/ui'
 import { api } from '../../lib/api'
 
-function Field({ label, hint, ...props }: ComponentProps<'input'> & { label: string; hint?: string }) {
+function Input({ label, hint, ...props }: ComponentProps<'input'> & { label: string; hint?: string }) {
   return (
-    <label className="block text-sm font-medium">
-      {label}
-      <input className={`${inputStyle} mt-1.5`} required {...props} />
-      {hint && <span className="mt-1 block text-xs font-normal text-muted">{hint}</span>}
-    </label>
+    <Field label={label} hint={hint}>
+      <input className={inputStyle} required {...props} />
+    </Field>
   )
 }
 
@@ -49,12 +47,12 @@ export function AuthPage() {
           <h1 className="pb-2 text-2xl font-bold">{creating ? 'Create your account' : 'Welcome back'}</h1>
           {creating && (
             <>
-              <Field label="Your name" name="name" autoComplete="name" maxLength={120} />
-              <Field label="Business name" name="business" autoComplete="organization" maxLength={120} />
+              <Input label="Your name" name="name" autoComplete="name" maxLength={120} />
+              <Input label="Business name" name="business" autoComplete="organization" maxLength={120} />
             </>
           )}
-          <Field label="Email" name="email" type="email" autoComplete="email" />
-          <Field
+          <Input label="Email" name="email" type="email" autoComplete="email" />
+          <Input
             label="Password"
             name="password"
             type="password"
@@ -63,11 +61,7 @@ export function AuthPage() {
             maxLength={128}
             hint={creating ? 'At least 8 characters.' : undefined}
           />
-          {submit.error && (
-            <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-              {submit.error.message}
-            </p>
-          )}
+          <FormError error={submit.error} />
           <Button type="submit" className="w-full" loading={submit.isPending}>
             {creating ? 'Create account' : 'Sign in'}
           </Button>

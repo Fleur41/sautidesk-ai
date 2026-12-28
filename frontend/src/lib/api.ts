@@ -115,17 +115,19 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
 }
 
-type Params = Record<string, string | number | boolean | undefined>
+type Params = Record<string, string | number | boolean | string[] | undefined>
 
 export const api = {
   get<T>(path: string, params: Params = {}) {
     const query = new URLSearchParams()
     for (const [key, value] of Object.entries(params)) {
-      if (value !== undefined && value !== '') query.set(key, String(value))
+      if (Array.isArray(value)) value.forEach((item) => query.append(key, item))
+      else if (value !== undefined && value !== '') query.set(key, String(value))
     }
     return request<T>('GET', query.size ? `${path}?${query}` : path)
   },
   post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),
+  patch: <T = void>(path: string, body: unknown) => request<T>('PATCH', path, body),
   delete: (path: string) => request<void>('DELETE', path),
 
   async login(email: string, password: string) {

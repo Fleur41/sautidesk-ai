@@ -15,6 +15,22 @@ npm run dev               # http://localhost:5173
 
 Sign in with the account the backend's seed command created, or create a business account.
 
+## What works
+
+| Page | What you can do |
+| --- | --- |
+| Dashboard | See today's calls and bookings, and whether the agent is online |
+| Live Calls | Follow the transcript, type a line for the agent to say, end the call |
+| Call History | Search, filter, read transcripts; the owner can delete a call |
+| Appointments | Browse by month or list; book, move, confirm, complete or cancel |
+| Customers | Search, add and edit; see each customer's calls and appointments |
+| Notifications | Read alerts and open the call or appointment they are about |
+
+Still to come: Agent Settings and Analytics.
+
+Appointment times are always shown in the business's timezone, not the reader's. The backend decides
+which times are free, so the web app, the Android app and the phone agent follow the same rules.
+
 ## Check it
 
 ```bash
@@ -34,7 +50,7 @@ Set `VITE_API_URL` before building, then host `dist/` as a static site. Send unk
 | --- | --- |
 | `src/lib` | API client and token refresh, live updates, formatting |
 | `src/components` | Layout and shared components |
-| `src/features` | One folder per area: auth, dashboard, calls, notifications |
+| `src/features` | One folder per area: auth, dashboard, calls, appointments, customers, notifications |
 
 Live updates arrive over one WebSocket. Each event refreshes the data it affects, so pages do not
 poll. The session is kept in the browser's local storage, so never render untrusted HTML.
