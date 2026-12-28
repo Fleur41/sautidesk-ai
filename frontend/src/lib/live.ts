@@ -32,14 +32,14 @@ export function applyEvent(client: QueryClient, event: LiveEvent) {
       break
     }
     case 'call.updated':
-      refresh('dashboard', 'calls', 'customers')
+      refresh('dashboard', 'calls', 'customers', 'analytics')
       void client.invalidateQueries({ queryKey: ['call', event.data.id] })
       break
     case 'call.deleted':
-      refresh('dashboard', 'calls', 'customers')
+      refresh('dashboard', 'calls', 'customers', 'analytics')
       break
     case 'appointment.updated':
-      refresh('dashboard', 'appointments')
+      refresh('dashboard', 'appointments', 'analytics')
       break
     case 'notification.created':
       refresh('dashboard', 'notifications')

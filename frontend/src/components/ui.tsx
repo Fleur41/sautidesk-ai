@@ -200,6 +200,18 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   )
 }
 
+export function Checkbox({ label, hint, ...props }: Omit<ComponentProps<'input'>, 'type'> & { label: string; hint?: string }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3 text-sm">
+      <input type="checkbox" className="mt-0.5 size-4.5 shrink-0 accent-brand" {...props} />
+      <span>
+        <span className="font-medium">{label}</span>
+        {hint && <span className="mt-0.5 block text-xs text-muted">{hint}</span>}
+      </span>
+    </label>
+  )
+}
+
 /** Asks before something that cannot be undone. */
 export function ConfirmDialog({
   title,

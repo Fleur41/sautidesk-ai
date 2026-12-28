@@ -73,7 +73,7 @@ async function send<T>(method: string, path: string, body?: unknown, token?: str
   }
   if (response.ok) return data as T
   const error = data?.error
-  const field = Array.isArray(error?.details) ? error.details[0]?.message : undefined
+  const field = Array.isArray(error?.details) ? error.details[0]?.message?.replace(/^Value error, /, '') : undefined
   throw new ApiError(
     response.status,
     error?.code ?? 'unexpected',
@@ -128,6 +128,7 @@ export const api = {
   },
   post: <T = void>(path: string, body?: unknown) => request<T>('POST', path, body),
   patch: <T = void>(path: string, body: unknown) => request<T>('PATCH', path, body),
+  put: <T = void>(path: string, body: unknown) => request<T>('PUT', path, body),
   delete: (path: string) => request<void>('DELETE', path),
 
   async login(email: string, password: string) {

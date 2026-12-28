@@ -11,7 +11,7 @@ React web ─────┘   WebSocket
 | Folder | Contents |
 | --- | --- |
 | `backend/` | FastAPI service, migrations, tests |
-| `frontend/` | React web dashboard (agent settings and analytics are still to come) |
+| `frontend/` | React web dashboard (all pages built) |
 | `mobile/` | Native Android app (sign-in and Home so far) |
 | `images/` | Design reference |
 
@@ -106,7 +106,7 @@ Features depend on core and never on each other.
 - [x] Day 7-9: Android foundation: modules, design system, sign-in, networking
 - [ ] Day 10-13: Android features: dashboard, calls, bookings, customers, settings, offline cache
 - [ ] Day 14: push notifications and background sync
-- [ ] Day 15-17: React dashboard
+- [x] Day 15-17: React dashboard
 - [ ] Day 18: end-to-end checks on both apps, security review
 - [ ] Day 19: Android release build, licence, public README
 - [ ] Day 20: demo video and submission

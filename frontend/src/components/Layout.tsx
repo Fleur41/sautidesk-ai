@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, CalendarDays, History, LayoutDashboard, LogOut, Menu, PhoneCall, Users, X } from 'lucide-react'
+import { Bell, Bot, CalendarDays, ChartLine, History, LayoutDashboard, LogOut, Menu, PhoneCall, Users, X } from 'lucide-react'
 import { Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { api } from '../lib/api'
@@ -13,6 +13,8 @@ const NAV = [
   { to: '/calls', label: 'Call History', icon: History },
   { to: '/appointments', label: 'Appointments', icon: CalendarDays },
   { to: '/customers', label: 'Customers', icon: Users },
+  { to: '/analytics', label: 'Analytics', icon: ChartLine },
+  { to: '/settings', label: 'Agent Settings', icon: Bot },
   { to: '/notifications', label: 'Notifications', icon: Bell },
 ]
 

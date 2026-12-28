@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -34,6 +34,23 @@ Object.assign(ANSWERS, {
   '/appointments/availability': { slots: ['2099-01-05T10:00:00+03:00', '2099-01-05T10:30:00+03:00'] },
 })
 
+const agent = {
+  enabled: true, agent_name: 'Sauti', greeting: '', greeting_sw: '', default_language: 'sw',
+  kiswahili_enabled: true, voice: 'default', knowledge: 'Free parking.', escalation_phone: '+254700000000',
+}
+const totals = { calls: 4, answered: 3, missed: 1, bookings: 2 }
+Object.assign(ANSWERS, {
+  '/agent': agent,
+  '/business/hours': [{ weekday: 0, opens_at: '08:00:00', closes_at: '18:00:00' }],
+  '/business/faqs': [],
+  '/analytics': {
+    days: [{ day: '2026-12-27', ...totals, calls: 1 }, { day: '2026-12-28', ...totals, calls: 3 }],
+    totals, previous_totals: { calls: 2, answered: 2, missed: 0, bookings: 2 },
+    top_services: [{ service_id: 's1', name: 'Consultation', bookings: 2 }],
+    bookings_by_status: { confirmed: 2 }, average_duration_seconds: 75, calls_by_language: { en: 4 }, calls_by_outcome: { booked: 2 },
+  },
+})
+
 // jsdom may lack the dialog methods.
 HTMLDialogElement.prototype.showModal ??= function () { this.open = true }
 HTMLDialogElement.prototype.close ??= function () { this.open = false }
@@ -64,7 +81,7 @@ beforeEach(() => {
       const body = JSON.parse(String(init.body))
       sent.push([init.method, path, body])
       if (refusals.length) return new Response(JSON.stringify({ error: refusals.shift() }), { status: 409 })
-      return new Response(JSON.stringify(path === '/customers' ? { ...customer, ...body } : { ...booked, ...body }), { status: 200 })
+      return new Response(JSON.stringify(path === '/customers' ? { ...customer, ...body } : path === '/agent' ? { ...agent, ...body } : { ...booked, ...body }), { status: 200 })
     }
     return new Response(JSON.stringify(ANSWERS[path] ?? { error: { code: 'not_found', message: 'Not found' } }), { status: ANSWERS[path] ? 200 : 404 })
   }))
@@ -146,4 +163,45 @@ test('moving an appointment sends the version that was on screen', async () => {
   expect(sent).toEqual([
     ['PATCH', '/appointments/a1', { service_id: 's1', starts_at: '2099-01-05T10:30:00+03:00', notes: '', expected_updated_at: booked.updated_at }],
   ])
+})
+
+test('settings send only what changed, and other tabs keep what was typed', async () => {
+  const user = userEvent.setup()
+  session.write({ access_token: 'a', refresh_token: 'r' })
+  open('/settings')
+  await user.clear(await screen.findByLabelText(/Your team's phone number/))
+  await user.click(screen.getByRole('button', { name: 'Language & voice' }))
+  await user.click(screen.getByRole('checkbox', { name: /Offer Kiswahili/ }))
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+  await waitFor(() => expect(sent).toHaveLength(1))
+  await user.click(screen.getByRole('button', { name: 'General' }))
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+  await waitFor(() => expect(sent).toHaveLength(2))
+  expect(sent).toEqual([
+    ['PATCH', '/agent', { kiswahili_enabled: false, default_language: 'en' }],
+    ['PATCH', '/agent', { escalation_phone: null }],
+  ])
+})
+
+test('staff can read the settings but not change them', async () => {
+  const owner = ANSWERS['/auth/me']
+  ANSWERS['/auth/me'] = { ...(owner as object), role: 'staff' }
+  session.write({ access_token: 'a', refresh_token: 'r' })
+  open('/settings?tab=services')
+  expect(await screen.findByText(/Only the owner can change/)).toBeTruthy()
+  expect(await screen.findByText('Consultation')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Add service' })).toBeNull()
+  ANSWERS['/auth/me'] = owner
+})
+
+test('analytics compares with the period before and reads by keyboard', async () => {
+  const user = userEvent.setup()
+  session.write({ access_token: 'a', refresh_token: 'r' })
+  open('/analytics')
+  expect(await screen.findByText('100% more than before')).toBeTruthy()
+  expect(screen.getByText('75%')).toBeTruthy()
+  act(() => screen.getByRole('group', { name: /Calls and bookings per day/ }).focus())
+  expect(await screen.findByText('Mon 28 Dec')).toBeTruthy()
+  await user.keyboard('{ArrowLeft}')
+  expect(await screen.findByText('Sun 27 Dec')).toBeTruthy()
 })

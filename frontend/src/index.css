@@ -28,6 +28,10 @@
   }
 }
 
+@utility bar-end {
+  border-radius: 0 4px 4px 0;
+}
+
 .wave span {
   animation: wave 1.2s ease-in-out infinite alternate;
 }

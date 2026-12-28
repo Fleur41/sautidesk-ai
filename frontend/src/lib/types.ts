@@ -4,7 +4,34 @@ export type Page<T> = { items: T[]; total: number; page: number; page_size: numb
 export type Language = 'en' | 'sw'
 
 export type User = { id: string; email: string; full_name: string; role: string }
-export type Business = { id: string; name: string; timezone: string; currency: string; twilio_number: string | null }
+export type Business = {
+  id: string
+  name: string
+  description: string
+  address: string
+  contact_phone: string | null
+  timezone: string
+  currency: string
+  slot_minutes: number
+  capacity: number
+  twilio_number: string | null
+  notify_calls: boolean
+  notify_bookings: boolean
+}
+export type Agent = {
+  enabled: boolean
+  agent_name: string
+  greeting: string
+  greeting_sw: string
+  default_language: Language
+  kiswahili_enabled: boolean
+  voice: 'default' | 'aoede' | 'joanna'
+  knowledge: string
+  escalation_phone: string | null
+}
+/** Monday is 0. Times look like "08:00:00". */
+export type OpeningHours = { weekday: number; opens_at: string; closes_at: string }
+export type Faq = { id: string; question: string; answer: string }
 export type Customer = { id: string; name: string; phone: string; email: string | null }
 
 export type CustomerProfile = Customer & {
@@ -15,7 +42,14 @@ export type CustomerProfile = Customer & {
   last_call_at: string | null
 }
 
-export type Service = { id: string; name: string; duration_minutes: number; price: string | null; active: boolean }
+export type Service = {
+  id: string
+  name: string
+  description: string
+  duration_minutes: number
+  price: string | null
+  active: boolean
+}
 export type AppointmentStatus = 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'no_show'
 export type Appointment = {
   id: string
@@ -66,6 +100,18 @@ export type Dashboard = {
   unread_notifications: number
   live_calls: Call[]
   recent_calls: Call[]
+}
+
+export type Totals = { calls: number; answered: number; missed: number; bookings: number }
+export type Analytics = {
+  days: (Totals & { day: string })[]
+  totals: Totals
+  previous_totals: Totals
+  top_services: { service_id: string; name: string; bookings: number }[]
+  bookings_by_status: Record<string, number>
+  average_duration_seconds: number
+  calls_by_language: Partial<Record<Language, number>>
+  calls_by_outcome: Record<string, number>
 }
 
 export type Notification = {

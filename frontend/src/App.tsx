@@ -13,6 +13,8 @@ const CallPage = lazy(() => import('./features/calls/CallPage'))
 const AppointmentsPage = lazy(() => import('./features/appointments/AppointmentsPage'))
 const CustomersPage = lazy(() => import('./features/customers/CustomersPage'))
 const CustomerPage = lazy(() => import('./features/customers/CustomerPage'))
+const AnalyticsPage = lazy(() => import('./features/analytics/AnalyticsPage'))
+const SettingsPage = lazy(() => import('./features/settings/SettingsPage'))
 const NotificationsPage = lazy(() => import('./features/notifications/NotificationsPage'))
 
 export function App() {
@@ -28,6 +30,8 @@ export function App() {
         <Route path="appointments" element={<AppointmentsPage />} />
         <Route path="customers" element={<CustomersPage />} />
         <Route path="customers/:id" element={<CustomerPage />} />
+        <Route path="analytics" element={<AnalyticsPage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route
           path="*"
