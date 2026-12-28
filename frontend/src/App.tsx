@@ -1,0 +1,39 @@
+import { Compass } from 'lucide-react'
+import { lazy, useSyncExternalStore } from 'react'
+import { Link, Route, Routes } from 'react-router'
+import { Layout } from './components/Layout'
+import { EmptyState } from './components/ui'
+import { AuthPage } from './features/auth/AuthPage'
+import { session } from './lib/api'
+
+const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
+const LiveCallsPage = lazy(() => import('./features/calls/LiveCallsPage'))
+const CallHistoryPage = lazy(() => import('./features/calls/CallHistoryPage'))
+const CallPage = lazy(() => import('./features/calls/CallPage'))
+const NotificationsPage = lazy(() => import('./features/notifications/NotificationsPage'))
+
+export function App() {
+  const signedIn = useSyncExternalStore(session.subscribe, session.signedIn)
+  if (!signedIn) return <AuthPage /> // The address stays, so signing in opens the page they wanted.
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<DashboardPage />} />
+        <Route path="live" element={<LiveCallsPage />} />
+        <Route path="calls" element={<CallHistoryPage />} />
+        <Route path="calls/:id" element={<CallPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
+        <Route
+          path="*"
+          element={
+            <EmptyState icon={Compass} title="This page does not exist">
+              <Link to="/" className="font-semibold text-brand underline">
+                Go to the dashboard
+              </Link>
+            </EmptyState>
+          }
+        />
+      </Route>
+    </Routes>
+  )
+}

@@ -11,7 +11,7 @@ React web ─────┘   WebSocket
 | Folder | Contents |
 | --- | --- |
 | `backend/` | FastAPI service, migrations, tests |
-| `frontend/` | React web dashboard (not started) |
+| `frontend/` | React web dashboard (sign-in, Dashboard, calls and notifications so far) |
 | `mobile/` | Native Android app (sign-in and Home so far) |
 | `images/` | Design reference |
 
