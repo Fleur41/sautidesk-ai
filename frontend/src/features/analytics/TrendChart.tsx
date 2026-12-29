@@ -4,8 +4,8 @@ import type { Analytics } from '../../lib/types'
 
 // Checked for colour-blind readers against white. The legend and the table also name each line.
 const SERIES = [
-  { key: 'calls', label: 'Calls', stroke: 'stroke-brand', fill: 'bg-brand' },
-  { key: 'bookings', label: 'Bookings', stroke: 'stroke-teal', fill: 'bg-teal' },
+  { key: 'calls', label: 'Total calls', stroke: 'stroke-brand', fill: 'bg-brand' },
+  { key: 'answered', label: 'Answered', stroke: 'stroke-teal', fill: 'bg-teal' },
 ] as const
 
 /** Round steps for the axis, from 0 to at least `max`, in whole numbers. */
@@ -62,7 +62,7 @@ export function TrendChart({ days }: { days: Analytics['days'] }) {
           <div
             role="group"
             tabIndex={0}
-            aria-label="Calls and bookings per day. Use the left and right arrow keys to read each day."
+            aria-label="Calls per day. Use the left and right arrow keys to read each day."
             className="relative h-56 touch-pan-y"
             onPointerMove={point}
             onPointerDown={point}

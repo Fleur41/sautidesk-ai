@@ -16,6 +16,7 @@ const CustomersPage = lazy(() => import('./features/customers/CustomersPage'))
 const CustomerPage = lazy(() => import('./features/customers/CustomerPage'))
 const AnalyticsPage = lazy(() => import('./features/analytics/AnalyticsPage'))
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage'))
+const SearchPage = lazy(() => import('./features/search/SearchPage'))
 const NotificationsPage = lazy(() => import('./features/notifications/NotificationsPage'))
 
 export function App() {
@@ -35,6 +36,7 @@ export function App() {
         <Route path="customers/:id" element={<CustomerPage />} />
         <Route path="analytics" element={<AnalyticsPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="search" element={<SearchPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route
           path="*"

@@ -59,6 +59,7 @@ export default function CustomersPage() {
                   <th className="hidden py-2 pr-3 font-semibold lg:table-cell">Email</th>
                   <th className="py-2 pr-3 text-right font-semibold">Calls</th>
                   <th className="py-2 text-right font-semibold">Last call</th>
+                  <td className="hidden sm:table-cell" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -76,6 +77,9 @@ export default function CustomersPage() {
                     <td className="py-3 pr-3 text-right tabular-nums">{customer.total_calls}</td>
                     <td className="py-3 text-right whitespace-nowrap text-muted">
                       {customer.last_call_at ? timeAgo(customer.last_call_at) : 'Never'}
+                    </td>
+                    <td className="hidden w-20 py-3 text-right sm:table-cell" aria-hidden>
+                      <span className="rounded-lg border border-line bg-white px-3 py-1.5 font-semibold text-brand">View</span>
                     </td>
                   </tr>
                 ))}

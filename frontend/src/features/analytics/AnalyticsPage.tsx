@@ -5,6 +5,7 @@ import { api } from '../../lib/api'
 import { useFilters } from '../../lib/filters'
 import { duration, LANGUAGES, words } from '../../lib/format'
 import type { Analytics, Totals } from '../../lib/types'
+import { CallBreakdown } from './CallBreakdown'
 import { TrendChart } from './TrendChart'
 
 const RANGES = [7, 30, 90]
@@ -61,25 +62,23 @@ function Bars({ title, empty, rows }: { title: string; empty: string; rows: [str
 }
 
 function Results({ data }: { data: Analytics }) {
-  const { calls, answered, missed } = data.totals
-  const finished = answered + missed
+  const { calls } = data.totals
   return (
     <>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <CountTile label="Calls" name="calls" data={data} />
-        <Tile
-          label="Answered"
-          value={finished ? `${Math.round((answered / finished) * 100)}%` : '–'}
-          note={`${answered} of ${finished} finished calls`}
-        />
+        <CountTile label="Answered" name="answered" data={data} />
         <CountTile label="Missed" name="missed" data={data} moreIsBad />
         <CountTile label="Bookings made" name="bookings" data={data} />
         <Tile label="Average call" value={duration(data.average_duration_seconds)} note="Minutes and seconds" />
       </div>
-      <Card className="mt-4">
-        <h2 className="mb-3 font-bold">Calls and bookings per day</h2>
-        <TrendChart days={data.days} />
-      </Card>
+      <div className="mt-4 grid items-start gap-4 xl:grid-cols-[1fr_20rem]">
+        <Card className="min-w-0">
+          <h2 className="mb-3 font-bold">Call trends</h2>
+          <TrendChart days={data.days} />
+        </Card>
+        <CallBreakdown totals={data.totals} />
+      </div>
       <div className="mt-4 grid items-start gap-4 md:grid-cols-2">
         <Bars title="Top services" empty="No bookings in this period." rows={data.top_services.map((s) => [s.name, s.bookings])} />
         <Bars

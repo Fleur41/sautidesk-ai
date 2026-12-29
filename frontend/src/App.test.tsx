@@ -194,13 +194,42 @@ test('staff can read the settings but not change them', async () => {
   ANSWERS['/auth/me'] = owner
 })
 
+test('the search box finds customers and calls', async () => {
+  const user = userEvent.setup()
+  session.write({ access_token: 'a', refresh_token: 'r' })
+  open('/notifications')
+  await user.type(await screen.findByLabelText('Search customers and calls'), 'prices & more{Enter}')
+  expect(await screen.findByText('Results for “prices & more”')).toBeTruthy()
+  expect(await screen.findByText('Asked about prices.')).toBeTruthy()
+  expect(await screen.findByText('No customers match')).toBeTruthy()
+  const asked = vi.mocked(fetch).mock.calls.map(([url]) => new URL(String(url)))
+  expect(asked.filter((url) => url.searchParams.get('q') === 'prices & more').map((url) => url.pathname).toSorted()).toEqual(['/api/v1/calls', '/api/v1/customers'])
+})
+
+test('a live call shows its details and what the agent did', async () => {
+  const user = userEvent.setup()
+  session.write({ access_token: 'a', refresh_token: 'r' })
+  const live = { ...call, id: 'c2', status: 'in_progress', ended_at: null, customer }
+  const metric = { today: 1, yesterday: 0 }
+  ANSWERS['/dashboard'] = {
+    agent_online: true, agent_name: 'Sauti', total_calls: metric, answered_calls: metric, missed_calls: metric,
+    bookings_made: metric, upcoming_this_week: 0, unread_notifications: 0, live_calls: [live], recent_calls: [],
+  }
+  ANSWERS['/calls/c2'] = { ...live, messages: [], actions: [{ id: 1, tool: 'book_appointment', succeeded: true, created_at: call.started_at }] }
+  open('/live')
+  await user.click(await screen.findByRole('button', { name: 'Actions' }))
+  expect(await screen.findByText('Book appointment')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Call info' }))
+  expect(screen.getByRole('link', { name: 'Open customer' }).getAttribute('href')).toBe('/customers/k1')
+})
+
 test('analytics compares with the period before and reads by keyboard', async () => {
   const user = userEvent.setup()
   session.write({ access_token: 'a', refresh_token: 'r' })
   open('/analytics')
   expect(await screen.findByText('100% more than before')).toBeTruthy()
   expect(screen.getByText('75%')).toBeTruthy()
-  act(() => screen.getByRole('group', { name: /Calls and bookings per day/ }).focus())
+  act(() => screen.getByRole('group', { name: /Calls per day/ }).focus())
   expect(await screen.findByText('Mon 28 Dec')).toBeTruthy()
   await user.keyboard('{ArrowLeft}')
   expect(await screen.findByText('Sun 27 Dec')).toBeTruthy()

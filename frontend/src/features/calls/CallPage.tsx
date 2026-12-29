@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CircleCheck, CircleX, Trash2 } from 'lucide-react'
+import { ArrowLeft, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Button, buttonStyle, Card, ConfirmDialog, ErrorState, Loading, PageHeader } from '../../components/ui'
 import { api } from '../../lib/api'
-import { callerName, dateTime, duration, LANGUAGES, words } from '../../lib/format'
+import { callerName, dateTime, duration, LANGUAGES } from '../../lib/format'
 import { useBusiness, useUser } from '../../lib/queries'
 import type { CallDetail } from '../../lib/types'
+import { ActionList } from './ActionList'
 import { CallBadges } from './CallRow'
 import { Transcript } from './Transcript'
 
@@ -77,18 +78,7 @@ export default function CallPage() {
           {call.actions.length > 0 && (
             <Card>
               <h2 className="mb-3 font-bold">What the agent did</h2>
-              <ul className="space-y-2 text-sm">
-                {call.actions.map((action) => {
-                  const Icon = action.succeeded ? CircleCheck : CircleX
-                  return (
-                    <li key={action.id} className="flex items-center gap-2">
-                      <Icon className={`size-4 shrink-0 ${action.succeeded ? 'text-emerald-600' : 'text-red-600'}`} aria-hidden />
-                      {words(action.tool)}
-                      {!action.succeeded && <span className="text-muted">(did not work)</span>}
-                    </li>
-                  )
-                })}
-              </ul>
+              <ActionList actions={call.actions} />
             </Card>
           )}
         </div>

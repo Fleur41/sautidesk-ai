@@ -21,12 +21,13 @@ Sign in with the account the backend's seed command created, or create a busines
 
 | Page | What you can do |
 | --- | --- |
-| Dashboard | See today's calls and bookings, and whether the agent is online |
-| Live Calls | Follow the transcript, type a line for the agent to say, end the call |
+| Search box | Find customers and calls from any page |
+| Dashboard | See today's calls and bookings, whether the agent is online, and what is still worth setting up |
+| Live Calls | Follow the transcript, see who is calling and what the agent did, type a line for the agent to say, end the call |
 | Call History | Search, filter, read transcripts; the owner can delete a call |
 | Appointments | Browse by month or list; book, move, confirm, complete or cancel |
 | Customers | Search, add and edit; see each customer's calls and appointments |
-| Analytics | See trends for 7, 30 or 90 days, top services and how calls ended |
+| Analytics | See trends for 7, 30 or 90 days, answered and missed calls, top services and how calls ended |
 | Agent Settings | Change the agent, business details, services, FAQs, opening hours, languages and alerts |
 | Notifications | Read alerts and open the call or appointment they are about |
 
@@ -58,7 +59,7 @@ To host it separately, set `VITE_API_URL` before building, then host `dist/` as 
 | --- | --- |
 | `src/lib` | API client and token refresh, live updates, formatting |
 | `src/components` | Layout and shared components |
-| `src/features` | One folder per area: auth, dashboard, calls, appointments, customers, analytics, settings, notifications |
+| `src/features` | One folder per area: auth, dashboard, calls, appointments, customers, analytics, settings, notifications, search |
 
 Live updates arrive over one WebSocket. Each event refreshes the data it affects, so pages do not
 poll. The session is kept in the browser's local storage, so never render untrusted HTML.

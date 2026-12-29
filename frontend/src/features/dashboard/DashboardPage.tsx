@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowDown, ArrowRight, ArrowUp, CalendarDays, Check, Phone, PhoneMissed, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, CalendarDays, Check, Lightbulb, Phone, PhoneMissed, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { Badge, buttonStyle, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../components/ui'
 import { api } from '../../lib/api'
-import { useDashboard, useUser } from '../../lib/queries'
-import type { Metric, Notification, Page } from '../../lib/types'
+import { useAgent, useDashboard, useUser } from '../../lib/queries'
+import type { Agent, Metric, Notification, Page } from '../../lib/types'
 import { CallRow } from '../calls/CallRow'
 import { NotificationRow } from '../notifications/NotificationRow'
 
@@ -47,9 +47,33 @@ function Wave() {
   )
 }
 
+/** The first thing worth setting up that is still missing. */
+function tipFor(agent: Agent) {
+  if (!agent.escalation_phone) return { text: "Add your team's phone number, so callers who need a person can reach one.", tab: 'general' }
+  if (!agent.knowledge.trim()) return { text: 'Tell the agent about parking, directions and house rules, so it can answer more questions.', tab: 'knowledge' }
+  if (!agent.kiswahili_enabled) return { text: 'Offer Kiswahili, so callers can choose the language they prefer.', tab: 'language' }
+}
+
+function SmartTip({ agent }: { agent: Agent }) {
+  const tip = tipFor(agent)
+  return tip ? (
+    <aside aria-label="Smart tip" className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl bg-navy p-5 text-white">
+      <Lightbulb className="size-6 shrink-0 text-amber-300" aria-hidden />
+      <div className="min-w-48 flex-1">
+        <p className="font-bold">Smart tip</p>
+        <p className="text-sm text-slate-200">{tip.text}</p>
+      </div>
+      <Link to={`/settings?tab=${tip.tab}`} className={buttonStyle()}>
+        Set up <ArrowRight className="size-4" aria-hidden />
+      </Link>
+    </aside>
+  ) : null
+}
+
 export default function DashboardPage() {
   const { data: user } = useUser()
   const dashboard = useDashboard()
+  const { data: agent } = useAgent()
   const activity = useQuery({
     queryKey: ['notifications', 'recent'],
     queryFn: () => api.get<Page<Notification>>('/notifications', { page_size: 4 }),
@@ -82,7 +106,7 @@ export default function DashboardPage() {
           </div>
           <p className="mt-1 text-sm text-muted">
             {data.agent_online
-              ? 'Ready to answer your calls.'
+              ? `Ready to answer calls${agent ? ` in ${agent.kiswahili_enabled ? 'English and Kiswahili' : 'English'}` : ''}.`
               : 'Callers will not reach the agent. It is switched off, or no phone number is linked yet.'}
           </p>
           {data.agent_online && <Wave />}
@@ -117,6 +141,9 @@ export default function DashboardPage() {
           )}
         </Card>
       </div>
+
+      {/* Only the owner can change the settings. */}
+      {agent && user?.role === 'owner' && <SmartTip agent={agent} />}
 
       <Card className="mt-4">
         <div className="flex items-center justify-between">

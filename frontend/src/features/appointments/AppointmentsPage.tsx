@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { CalendarDays, Plus } from 'lucide-react'
-import { Button, Card, EmptyState, ErrorState, Loading, PageHeader, Pagination } from '../../components/ui'
+import { Button, Card, EmptyState, ErrorState, Loading, PageHeader, Pagination, Tabs } from '../../components/ui'
 import { api } from '../../lib/api'
 import { addDays, dayName, startOfDay } from '../../lib/days'
 import { useFilters } from '../../lib/filters'
@@ -45,6 +45,14 @@ function Appointments({ business }: { business: Business }) {
     placeholderData: keepPreviousData,
   })
 
+  const count = data && !isPlaceholderData ? ` (${data.total})` : ''
+  const labels = {
+    upcoming: TABS.upcoming.label,
+    past: TABS.past.label,
+    cancelled: TABS.cancelled.label,
+    [tab]: TABS[tab].label + count,
+  }
+
   return (
     <>
       <PageHeader title="Appointments" subtitle={`Times are shown in ${business.timezone} time.`}>
@@ -52,7 +60,7 @@ function Appointments({ business }: { business: Business }) {
           <Plus className="size-4" aria-hidden /> New appointment
         </Button>
       </PageHeader>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]">
         <Card>
           <Calendar timeZone={business.timezone} selected={day} onSelect={(next) => change({ day: next })} />
         </Card>
@@ -65,19 +73,7 @@ function Appointments({ business }: { business: Business }) {
               </Button>
             </div>
           ) : (
-            <div role="group" aria-label="Show" className="mb-3 flex gap-1 border-b border-line">
-              {Object.entries(TABS).map(([key, { label }]) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={key === tab}
-                  onClick={() => change({ tab: key })}
-                  className={`-mb-px min-h-10 border-b-2 px-3 text-sm font-semibold ${key === tab ? 'border-brand text-brand' : 'border-transparent text-muted'}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <Tabs label="Show" tabs={labels} current={tab} onChange={(next) => change({ tab: next })} />
           )}
           {isPending ? (
             <Loading />

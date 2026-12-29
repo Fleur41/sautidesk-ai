@@ -1,11 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Phone, PhoneOff, Send } from 'lucide-react'
 import { type SubmitEvent, useEffect, useState } from 'react'
-import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, inputStyle, Loading, PageHeader } from '../../components/ui'
+import { Link } from 'react-router'
+import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, inputStyle, Loading, PageHeader, Tabs } from '../../components/ui'
 import { api } from '../../lib/api'
-import { callerName, duration, LANGUAGES } from '../../lib/format'
-import { useDashboard } from '../../lib/queries'
+import { callerName, dateTime, duration, LANGUAGES } from '../../lib/format'
+import { useBusiness, useDashboard } from '../../lib/queries'
 import type { Call, CallDetail } from '../../lib/types'
+import { ActionList } from './ActionList'
 import { Transcript } from './Transcript'
 
 function useSecondsSince(iso: string) {
@@ -60,12 +62,49 @@ function SayForm({ callId }: { callId: string }) {
   )
 }
 
+function CallInfo({ call }: { call: Call }) {
+  const { data: business } = useBusiness()
+  const facts = [
+    ['Name', call.customer?.name || 'Not known yet'],
+    ['Number', call.from_number],
+    ['Email', call.customer?.email || 'Not known yet'],
+    ['Started', dateTime(call.started_at, business?.timezone)],
+    ['Language', LANGUAGES[call.language]],
+  ]
+  return (
+    <>
+      <dl className="space-y-3 text-sm">
+        {facts.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-4">
+            <dt className="text-muted">{label}</dt>
+            <dd className="min-w-0 text-right font-medium break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {call.customer && (
+        <Link to={`/customers/${call.customer.id}`} className="mt-4 inline-block text-sm font-semibold text-brand">
+          Open customer
+        </Link>
+      )}
+    </>
+  )
+}
+
+const VIEWS = { conversation: 'Conversation', info: 'Call info', actions: 'Actions' }
+
 function LiveCall({ call }: { call: Call }) {
+  const [view, setView] = useState<keyof typeof VIEWS>('conversation')
   const [ending, setEnding] = useState(false)
   const detail = useQuery({
     queryKey: ['call', call.id],
     queryFn: () => api.get<CallDetail>(`/calls/${call.id}`),
   })
+  const { refetch } = detail
+  const lastLine = detail.data?.messages.at(-1)?.id
+  useEffect(() => {
+    // No event reports an action, but the agent speaks after each one.
+    if (view === 'actions') void refetch()
+  }, [view, lastLine, refetch])
   const end = useMutation({
     mutationFn: () => api.post(`/calls/${call.id}/end`),
     onSuccess: () => setEnding(false),
@@ -96,13 +135,19 @@ function LiveCall({ call }: { call: Call }) {
         </Button>
       </Card>
       <Card>
-        <h2 className="mb-4 font-bold">Conversation</h2>
+        <Tabs label="Show" tabs={VIEWS} current={view} onChange={setView} />
         {detail.isPending ? (
           <Loading />
         ) : detail.isError ? (
           <ErrorState error={detail.error} retry={detail.refetch} />
-        ) : (
+        ) : view === 'info' ? (
+          <CallInfo call={call} />
+        ) : view === 'conversation' ? (
           <Transcript messages={detail.data.messages} live />
+        ) : detail.data.actions.length ? (
+          <ActionList actions={detail.data.actions} />
+        ) : (
+          <p className="py-8 text-center text-sm text-muted">What the agent does during the call, such as booking, appears here.</p>
         )}
         <SayForm callId={call.id} />
       </Card>

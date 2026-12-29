@@ -1,11 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, Bot, CalendarDays, ChartLine, History, LayoutDashboard, LogOut, Menu, PhoneCall, Users, X } from 'lucide-react'
-import { Suspense, useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { Bell, Bot, CalendarDays, ChartLine, History, LayoutDashboard, LogOut, Menu, PhoneCall, Search, Users, X } from 'lucide-react'
+import { type SubmitEvent, Suspense, useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../lib/api'
 import { useLiveUpdates } from '../lib/live'
 import { useBusiness, useUser } from '../lib/queries'
-import { Loading } from './ui'
+import { inputStyle, Loading } from './ui'
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -29,23 +29,54 @@ function Logo() {
   )
 }
 
+const initialsOf = (name = '') => name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('')
+
+/** Looks through customers and calls. */
+function SearchForm() {
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const [params] = useSearchParams()
+  const searched = pathname === '/search' ? (params.get('q') ?? '') : ''
+  const [text, setText] = useState(searched)
+  useEffect(() => setText(searched), [searched])
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (text.trim()) void navigate(`/search?${new URLSearchParams({ q: text.trim() })}`)
+  }
+  return (
+    <form role="search" aria-label="Everything" onSubmit={submit} className="relative min-w-0 max-w-xl flex-1">
+      <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+      <input
+        type="search"
+        aria-label="Search customers and calls"
+        placeholder="Search customers and calls"
+        className={`${inputStyle} pl-9`}
+        maxLength={100}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
+    </form>
+  )
+}
+
 function UserPanel() {
   const { data: user } = useUser()
+  const { data: business } = useBusiness()
   const client = useQueryClient()
   const signOut = async () => {
     await api.logout()
     client.clear() // The next account must not see this one's data.
   }
-  const initials = user?.full_name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('')
   return (
     <div className="border-t border-white/10 p-4">
       <div className="flex items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-xs font-bold text-navy uppercase">
-          {initials}
+          {initialsOf(user?.full_name)}
         </span>
         <div className="min-w-0 text-sm">
           <p className="truncate font-semibold text-white">{user?.full_name}</p>
           <p className="truncate text-xs text-slate-300 capitalize">{user?.role}</p>
+          <p className="truncate text-xs text-slate-300">{business?.name}</p>
         </div>
       </div>
       <button
@@ -63,7 +94,7 @@ export function Layout() {
   const connected = useLiveUpdates()
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
-  const { data: business } = useBusiness()
+  const { data: user } = useUser()
   const { data: unread } = useQuery({
     queryKey: ['notifications', 'unread'],
     queryFn: () => api.get<{ unread: number }>('/notifications/unread-count'),
@@ -116,10 +147,10 @@ export function Layout() {
         >
           <Menu className="size-5" />
         </button>
-        <p className="min-w-0 flex-1 truncate font-semibold">{business?.name}</p>
-        <span role="status" className="flex items-center gap-2 text-xs text-muted">
+        <SearchForm />
+        <span role="status" className="ml-auto flex items-center gap-2 text-xs text-muted">
           <span className={`size-2 rounded-full ${connected ? 'bg-emerald-500' : 'bg-amber-500'}`} aria-hidden />
-          {connected ? 'Live' : 'Reconnecting…'}
+          <span className="max-sm:sr-only">{connected ? 'Live' : 'Reconnecting…'}</span>
         </span>
         <Link
           to="/notifications"
@@ -133,6 +164,9 @@ export function Layout() {
             </span>
           )}
         </Link>
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand text-xs font-bold text-white uppercase max-sm:hidden" aria-hidden>
+          {initialsOf(user?.full_name)}
+        </span>
       </header>
       <main id="main" className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
         <Suspense fallback={<Loading />}>

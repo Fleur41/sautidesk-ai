@@ -80,6 +80,29 @@ export function SearchBox({ label, value, onChange }: { label: string; value: st
   )
 }
 
+/** Buttons that choose what is shown below them. They scroll sideways when they do not fit. */
+export function Tabs<K extends string>({ label, tabs, current, onChange }: { label: string; tabs: Record<K, string>; current: K; onChange: (key: K) => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    box.current?.querySelector('[aria-pressed=true]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+  }, [current])
+  return (
+    <div ref={box} role="group" aria-label={label} className="mb-4 flex gap-1 overflow-x-auto border-b border-line">
+      {(Object.entries(tabs) as [K, string][]).map(([key, name]) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={key === current}
+          onClick={() => onChange(key)}
+          className={`min-h-10 shrink-0 border-b-2 px-3 text-sm font-semibold ${key === current ? 'border-brand text-brand' : 'border-transparent text-muted hover:text-ink'}`}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 const TONES = {
   good: 'bg-emerald-50 text-emerald-800',
   bad: 'bg-red-50 text-red-700',
