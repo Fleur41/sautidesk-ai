@@ -1,4 +1,4 @@
-import { User } from 'lucide-react'
+import { ChevronRight, User } from 'lucide-react'
 import { Link } from 'react-router'
 import { Badge, type Tone } from '../../components/ui'
 import { clockTime, customerName, dateTime, words } from '../../lib/format'
@@ -15,8 +15,10 @@ const TONES: Record<AppointmentStatus, Tone> = {
 
 export const StatusBadge = ({ status }: { status: AppointmentStatus }) => <Badge tone={TONES[status]}>{words(status)}</Badge>
 
-export function AppointmentRow({ appointment, to }: { appointment: Appointment; to: string }) {
+/** `underDay` is for lists that already show the day above the row. Without it the customer is known instead. */
+export function AppointmentRow({ appointment, to, underDay = false }: { appointment: Appointment; to: string; underDay?: boolean }) {
   const { data: business } = useBusiness()
+  const start = (underDay ? clockTime : dateTime)(appointment.starts_at, business?.timezone)
   return (
     <li>
       <Link to={to} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-3 text-sm hover:bg-canvas">
@@ -24,14 +26,14 @@ export function AppointmentRow({ appointment, to }: { appointment: Appointment; 
           <User className="size-5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold">
-            {dateTime(appointment.starts_at, business?.timezone)} – {clockTime(appointment.ends_at, business?.timezone)}
+          <span className={`block font-semibold ${appointment.status === 'pending' ? 'text-amber-800' : 'text-teal-dark'}`}>
+            {start} – {clockTime(appointment.ends_at, business?.timezone)}
           </span>
-          <span className="block truncate text-muted">
-            {appointment.service.name} with {customerName(appointment.customer)}
-          </span>
+          {underDay && <span className="block truncate font-semibold">{customerName(appointment.customer)}</span>}
+          <span className="block truncate text-muted">{appointment.service.name}</span>
         </span>
         <StatusBadge status={appointment.status} />
+        <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
       </Link>
     </li>
   )

@@ -1,10 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { CalendarDays, Plus } from 'lucide-react'
+import { useState } from 'react'
 import { Button, Card, EmptyState, ErrorState, Loading, PageHeader, Pagination, Tabs } from '../../components/ui'
 import { api } from '../../lib/api'
-import { addDays, dayName, startOfDay } from '../../lib/days'
+import { addDays, dayName, dayOf, startOfDay } from '../../lib/days'
 import { useFilters } from '../../lib/filters'
-import { useBusiness } from '../../lib/queries'
+import { useBusiness, useDashboard } from '../../lib/queries'
 import type { Appointment, Business, Page } from '../../lib/types'
 import { AppointmentDialog, NewAppointmentDialog } from './AppointmentDialog'
 import { AppointmentRow } from './AppointmentRow'
@@ -25,6 +26,17 @@ function listFilter(tab: Tab, day: string, timeZone: string) {
   return { status: ['cancelled'], sort: '-starts_at' }
 }
 
+/** The appointments in the order they came, split where the day changes. */
+function byDay(items: Appointment[], timeZone: string) {
+  const days: { day: string; items: Appointment[] }[] = []
+  for (const item of items) {
+    const day = dayOf(item.starts_at, timeZone)
+    if (days.at(-1)?.day === day) days.at(-1)!.items.push(item)
+    else days.push({ day, items: [item] })
+  }
+  return days
+}
+
 function Appointments({ business }: { business: Business }) {
   const { params, page, change } = useFilters()
   const requestedDay = params.get('day') ?? ''
@@ -32,6 +44,9 @@ function Appointments({ business }: { business: Business }) {
   const requestedTab = params.get('tab') ?? ''
   const tab = Object.hasOwn(TABS, requestedTab) ? (requestedTab as Tab) : 'upcoming'
   const open = params.get('open') ?? ''
+  const { data: dashboard } = useDashboard()
+  const [picking, setPicking] = useState(false) // Small screens open the calendar only when asked.
+  const today = dayOf(Date.now(), business.timezone)
   const close = () => change({ open: '', customer: '' })
   const linkTo = (id: string) => {
     const next = new URLSearchParams(params)
@@ -56,13 +71,31 @@ function Appointments({ business }: { business: Business }) {
   return (
     <>
       <PageHeader title="Appointments" subtitle={`Times are shown in ${business.timezone} time.`}>
-        <Button onClick={() => change({ open: 'new' })}>
+        <Button className="max-sm:w-full" onClick={() => change({ open: 'new' })}>
           <Plus className="size-4" aria-hidden /> New appointment
         </Button>
       </PageHeader>
+      <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-navy p-4 text-white lg:hidden">
+        <p>
+          <span className="block text-xs text-slate-300">Still to come this week</span>
+          <span className="text-lg font-bold">
+            {dashboard ? `${dashboard.upcoming_this_week} ${dashboard.upcoming_this_week === 1 ? 'appointment' : 'appointments'}` : '…'}
+          </span>
+        </p>
+        <Button kind="secondary" aria-expanded={picking} aria-controls="calendar" onClick={() => setPicking(!picking)}>
+          <CalendarDays className="size-4" aria-hidden /> {picking ? 'Hide calendar' : 'Pick a day'}
+        </Button>
+      </div>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]">
-        <Card>
-          <Calendar timeZone={business.timezone} selected={day} onSelect={(next) => change({ day: next })} />
+        <Card id="calendar" className={picking ? '' : 'max-lg:hidden'}>
+          <Calendar
+            timeZone={business.timezone}
+            selected={day}
+            onSelect={(next) => {
+              change({ day: next })
+              setPicking(false)
+            }}
+          />
         </Card>
         <Card>
           {day ? (
@@ -85,11 +118,21 @@ function Appointments({ business }: { business: Business }) {
             </EmptyState>
           ) : (
             <div className={isPlaceholderData ? 'opacity-60' : ''}>
-              <ul className="divide-y divide-line pb-4">
-                {data.items.map((item) => (
-                  <AppointmentRow key={item.id} appointment={item} to={linkTo(item.id)} />
-                ))}
-              </ul>
+              {byDay(data.items, business.timezone).map((group) => (
+                <section key={group.day} aria-label={dayName(group.day)} className="pb-4">
+                  {!day && (
+                    <h2 className="text-sm font-bold">
+                      {group.day === today && 'Today · '}
+                      {dayName(group.day)}
+                    </h2>
+                  )}
+                  <ul className="divide-y divide-line">
+                    {group.items.map((item) => (
+                      <AppointmentRow key={item.id} appointment={item} to={linkTo(item.id)} underDay />
+                    ))}
+                  </ul>
+                </section>
+              ))}
               <Pagination page={page} pageSize={data.page_size} total={data.total} onChange={(next) => change({ page: String(next) })} />
             </div>
           )}

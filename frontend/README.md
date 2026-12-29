@@ -22,14 +22,18 @@ Sign in with the account the backend's seed command created, or create a busines
 | Page | What you can do |
 | --- | --- |
 | Search box | Find customers and calls from any page |
-| Dashboard | See today's calls and bookings, whether the agent is online, and what is still worth setting up |
+| Dashboard | See today's calls and bookings, what callers are saying right now, whether the agent is online, and what is still worth setting up |
 | Live Calls | Follow the transcript, see who is calling and what the agent did, type a line for the agent to say, end the call |
 | Call History | Search, filter, read transcripts; the owner can delete a call |
-| Appointments | Browse by month or list; book, move, confirm, complete or cancel |
+| Appointments | Browse by month, or as a list grouped by day; book, move, confirm, complete or cancel |
 | Customers | Search, add and edit; see each customer's calls and appointments |
 | Analytics | See trends for 7, 30 or 90 days, answered and missed calls, top services and how calls ended |
 | Agent Settings | Change the agent, business details, services, FAQs, opening hours, languages and alerts |
 | Notifications | Read alerts and open the call or appointment they are about |
+
+On phones and small tablets, a bar at the bottom opens Home, Calls, Bookings and Settings. The menu button at
+the top opens every page. Home adds quick actions, Appointments keeps the calendar behind **Pick a day**, and
+Agent Settings opens one setting at a time.
 
 Only the owner can change Agent Settings. Changes apply from the next call. The phone number is linked
 from the backend, see its README.

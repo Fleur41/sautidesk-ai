@@ -1,12 +1,13 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { Phone, PhoneOff, Send } from 'lucide-react'
+import { useMutation } from '@tanstack/react-query'
+import { FileText, Phone, PhoneOff, Send } from 'lucide-react'
 import { type SubmitEvent, useEffect, useState } from 'react'
-import { Link } from 'react-router'
-import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, inputStyle, Loading, PageHeader, Tabs } from '../../components/ui'
+import { Link, useSearchParams } from 'react-router'
+import { Badge, Button, buttonStyle, Card, ConfirmDialog, EmptyState, ErrorState, inputStyle, Loading, PageHeader, Tabs } from '../../components/ui'
+import { Wave } from '../../components/Wave'
 import { api } from '../../lib/api'
 import { callerName, dateTime, duration, LANGUAGES } from '../../lib/format'
-import { useBusiness, useDashboard } from '../../lib/queries'
-import type { Call, CallDetail } from '../../lib/types'
+import { useBusiness, useCall, useDashboard } from '../../lib/queries'
+import type { Call } from '../../lib/types'
 import { ActionList } from './ActionList'
 import { Transcript } from './Transcript'
 
@@ -95,10 +96,7 @@ const VIEWS = { conversation: 'Conversation', info: 'Call info', actions: 'Actio
 function LiveCall({ call }: { call: Call }) {
   const [view, setView] = useState<keyof typeof VIEWS>('conversation')
   const [ending, setEnding] = useState(false)
-  const detail = useQuery({
-    queryKey: ['call', call.id],
-    queryFn: () => api.get<CallDetail>(`/calls/${call.id}`),
-  })
+  const detail = useCall(call.id)
   const { refetch } = detail
   const lastLine = detail.data?.messages.at(-1)?.id
   useEffect(() => {
@@ -112,14 +110,20 @@ function LiveCall({ call }: { call: Call }) {
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[18rem_1fr]">
       <Card className="text-center">
-        <span className="mx-auto grid size-24 place-items-center rounded-full border-4 border-teal text-teal">
+        <p className="flex items-center justify-between rounded-xl bg-teal-50 px-4 py-3 font-bold text-teal-dark lg:hidden">
+          Live call <Timer since={call.started_at} />
+        </p>
+        <div className="mt-3 lg:hidden">
+          <Wave />
+        </div>
+        <span className="mx-auto grid size-24 place-items-center rounded-full border-4 border-teal text-teal max-lg:hidden">
           <Phone className="size-9" aria-hidden />
         </span>
-        <p className="mt-4 text-3xl font-bold">
+        <p className="mt-4 text-3xl font-bold max-lg:hidden">
           <Timer since={call.started_at} />
         </p>
-        <p className="text-sm text-muted">In progress</p>
-        <dl className="my-5 space-y-3 border-y border-line py-4 text-left text-sm">
+        <p className="text-sm text-muted max-lg:hidden">In progress</p>
+        <dl className="my-5 grid gap-3 border-y border-line py-4 text-left text-sm max-lg:my-3 max-lg:grid-cols-2">
           <div>
             <dt className="text-muted">Caller</dt>
             <dd className="font-semibold">{callerName(call)}</dd>
@@ -130,9 +134,14 @@ function LiveCall({ call }: { call: Call }) {
             <dd className="font-semibold">{LANGUAGES[call.language]}</dd>
           </div>
         </dl>
-        <Button kind="danger" className="w-full" loading={end.isPending} onClick={() => setEnding(true)}>
-          <PhoneOff className="size-4" aria-hidden /> End call
-        </Button>
+        <div className="grid gap-3 max-lg:grid-cols-2">
+          <Link to={`/calls/${call.id}`} className={`${buttonStyle('secondary')} max-lg:px-2!`}>
+            <FileText className="size-4 shrink-0" aria-hidden /> Transcript
+          </Link>
+          <Button kind="danger" loading={end.isPending} onClick={() => setEnding(true)}>
+            <PhoneOff className="size-4" aria-hidden /> End call
+          </Button>
+        </div>
       </Card>
       <Card>
         <Tabs label="Show" tabs={VIEWS} current={view} onChange={setView} />
@@ -172,7 +181,8 @@ function LiveCall({ call }: { call: Call }) {
 
 export default function LiveCallsPage() {
   const { data, isPending, isError, error, refetch } = useDashboard()
-  const [chosen, setChosen] = useState<string>()
+  const [params, setParams] = useSearchParams()
+  const chosen = params.get('call')
   const calls = data?.live_calls ?? []
   const current = calls.find((call) => call.id === chosen) ?? calls[0]
 
@@ -198,7 +208,7 @@ export default function LiveCallsPage() {
           {calls.length > 1 && (
             <div role="group" aria-label="Active calls" className="mb-4 flex flex-wrap gap-2">
               {calls.map((call) => (
-                <Button key={call.id} kind={call === current ? 'primary' : 'secondary'} aria-pressed={call === current} onClick={() => setChosen(call.id)}>
+                <Button key={call.id} kind={call === current ? 'primary' : 'secondary'} aria-pressed={call === current} onClick={() => setParams({ call: call.id }, { replace: true })}>
                   {callerName(call)} <Timer since={call.started_at} />
                 </Button>
               ))}

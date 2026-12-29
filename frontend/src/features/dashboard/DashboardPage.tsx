@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowDown, ArrowRight, ArrowUp, CalendarDays, Check, Lightbulb, Phone, PhoneMissed, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, CalendarDays, Check, History, Lightbulb, Phone, PhoneMissed, Plus, Sparkles, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { Badge, buttonStyle, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../components/ui'
+import { Wave } from '../../components/Wave'
 import { api } from '../../lib/api'
-import { useAgent, useDashboard, useUser } from '../../lib/queries'
-import type { Agent, Metric, Notification, Page } from '../../lib/types'
+import { callerName } from '../../lib/format'
+import { useAgent, useCall, useDashboard, useUser } from '../../lib/queries'
+import type { Agent, Call, Metric, Notification, Page } from '../../lib/types'
 import { CallRow } from '../calls/CallRow'
 import { NotificationRow } from '../notifications/NotificationRow'
 
@@ -13,8 +15,8 @@ function MetricCard({ label, metric, icon: Icon, colour, moreIsBad = false }: { 
   const good = change > 0 !== moreIsBad
   const Arrow = change > 0 ? ArrowUp : ArrowDown
   return (
-    <Card className="flex items-center gap-4">
-      <span className={`rounded-full p-3 ${colour}`}>
+    <Card className="flex gap-4 max-sm:flex-col max-sm:gap-2 max-sm:p-4! sm:items-center">
+      <span className={`self-start rounded-full p-3 max-sm:p-2 sm:self-center ${colour}`}>
         <Icon className="size-5" aria-hidden />
       </span>
       <div>
@@ -35,15 +37,41 @@ function MetricCard({ label, metric, icon: Icon, colour, moreIsBad = false }: { 
   )
 }
 
-const BARS = [30, 55, 80, 45, 95, 60, 35, 75, 100, 50, 85, 40, 65, 90, 55, 30, 70, 45, 85, 60, 35, 50]
-
-function Wave() {
+function LiveCall({ call }: { call: Call }) {
+  const { data } = useCall(call.id)
+  const lastLine = data?.messages.at(-1)?.text
   return (
-    <div className="wave my-auto flex h-20 items-center justify-center gap-1.5" aria-hidden>
-      {BARS.map((height, index) => (
-        <span key={index} className="w-1.5 rounded-full bg-teal" style={{ height: `${height}%`, animationDelay: `${index * -130}ms` }} />
+    <li>
+      <Link to={`/live?call=${call.id}`} className="flex items-center gap-4 rounded-2xl border border-teal/30 bg-white p-4 hover:bg-teal-50">
+        <span className="rounded-full bg-teal-50 p-3 text-teal">
+          <Phone className="size-5" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{callerName(call)}</span>
+          <span className="line-clamp-2 text-sm break-words text-muted">{lastLine ? `“${lastLine}”` : 'The call has just started.'}</span>
+        </span>
+        <Badge tone="good">Live</Badge>
+      </Link>
+    </li>
+  )
+}
+
+const QUICK_ACTIONS = [
+  { to: '/appointments?open=new', label: 'Add booking', icon: Plus },
+  { to: '/calls', label: 'View calls', icon: History },
+  { to: '/settings', label: 'Agent setup', icon: Sparkles },
+]
+
+/** Only on small screens. Larger ones have the menu in view. */
+function QuickActions() {
+  return (
+    <nav aria-label="Quick actions" className="mt-4 grid grid-cols-3 gap-3 lg:hidden">
+      {QUICK_ACTIONS.map(({ to, label, icon: Icon }) => (
+        <Link key={to} to={to} className="flex flex-col gap-3 rounded-2xl bg-navy p-4 text-sm font-semibold text-white">
+          <Icon className="size-5 text-teal-300" aria-hidden /> {label}
+        </Link>
       ))}
-    </div>
+    </nav>
   )
 }
 
@@ -89,12 +117,21 @@ export default function DashboardPage() {
         title="Dashboard"
         subtitle={`Welcome back${user ? `, ${user.full_name.split(' ')[0]}` : ''}. Here's what's happening today.`}
       />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <MetricCard label="Total calls" metric={data.total_calls} icon={Phone} colour="bg-blue-50 text-blue-700" />
         <MetricCard label="Answered" metric={data.answered_calls} icon={Check} colour="bg-emerald-50 text-emerald-700" />
         <MetricCard label="Missed" metric={data.missed_calls} icon={PhoneMissed} colour="bg-red-50 text-red-600" moreIsBad />
         <MetricCard label="Bookings made" metric={data.bookings_made} icon={CalendarDays} colour="bg-violet-50 text-violet-700" />
       </div>
+
+      {live > 0 && (
+        <ul aria-label="Live now" className={`mt-4 grid gap-3 ${live > 1 ? 'lg:grid-cols-2' : ''}`}>
+          {data.live_calls.map((call) => (
+            <LiveCall key={call.id} call={call} />
+          ))}
+        </ul>
+      )}
+      <QuickActions />
 
       <div className="mt-4 grid gap-4 lg:grid-cols-5">
         <Card className={`flex flex-col lg:col-span-3 ${data.agent_online ? 'border-teal/30! bg-teal-50!' : ''}`}>

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -54,6 +54,7 @@ Object.assign(ANSWERS, {
 // jsdom may lack the dialog methods.
 HTMLDialogElement.prototype.showModal ??= function () { this.open = true }
 HTMLDialogElement.prototype.close ??= function () { this.open = false }
+Element.prototype.scrollTo ??= () => {} // jsdom has no scrolling either.
 
 class QuietSocket {
   close() {}
@@ -183,6 +184,28 @@ test('settings send only what changed, and other tabs keep what was typed', asyn
   ])
 })
 
+test('the settings menu opens one setting and keeps what was typed', async () => {
+  const user = userEvent.setup()
+  session.write({ access_token: 'a', refresh_token: 'r' })
+  open('/settings')
+  await user.click(await screen.findByRole('link', { name: /Language & voice.*English \+ Kiswahili/ }))
+  await user.click(screen.getByRole('checkbox', { name: /Offer Kiswahili/ }))
+  await user.click(screen.getByRole('link', { name: 'All settings' }))
+  await user.click(screen.getByRole('link', { name: /Language & voice/ }))
+  expect(screen.getByRole('checkbox', { name: /Offer Kiswahili/ })).toHaveProperty('checked', false)
+})
+
+test('appointments are listed under their day', async () => {
+  session.write({ access_token: 'a', refresh_token: 'r' })
+  const later = { ...booked, id: 'a2', starts_at: '2099-01-05T21:30:00Z', ends_at: '2099-01-05T22:00:00Z' } // Already the 6th in Nairobi.
+  ANSWERS['/appointments'] = { ...EMPTY, items: [booked, later], total: 2 }
+  open('/appointments')
+  const first = await screen.findByRole('region', { name: /Monday,? 5 January 2099/ })
+  expect(within(first).getAllByRole('link')).toHaveLength(1)
+  expect(within(screen.getByRole('region', { name: /Tuesday,? 6 January 2099/ })).getByText('00:30 – 01:00')).toBeTruthy()
+  ANSWERS['/appointments'] = EMPTY
+})
+
 test('staff can read the settings but not change them', async () => {
   const owner = ANSWERS['/auth/me']
   ANSWERS['/auth/me'] = { ...(owner as object), role: 'staff' }
@@ -215,12 +238,14 @@ test('a live call shows its details and what the agent did', async () => {
     agent_online: true, agent_name: 'Sauti', total_calls: metric, answered_calls: metric, missed_calls: metric,
     bookings_made: metric, upcoming_this_week: 0, unread_notifications: 0, live_calls: [live], recent_calls: [],
   }
-  ANSWERS['/calls/c2'] = { ...live, messages: [], actions: [{ id: 1, tool: 'book_appointment', succeeded: true, created_at: call.started_at }] }
-  open('/live')
+  ANSWERS['/calls/c2'] = { ...live, messages: [{ id: 1, role: 'caller', text: 'I need an appointment.', interrupted: false, created_at: call.started_at }], actions: [{ id: 1, tool: 'book_appointment', succeeded: true, created_at: call.started_at }] }
+  open('/')
+  await user.click(await screen.findByRole('link', { name: /“I need an appointment.”/ }))
   await user.click(await screen.findByRole('button', { name: 'Actions' }))
   expect(await screen.findByText('Book appointment')).toBeTruthy()
   await user.click(screen.getByRole('button', { name: 'Call info' }))
   expect(screen.getByRole('link', { name: 'Open customer' }).getAttribute('href')).toBe('/customers/k1')
+  expect(within(screen.getByRole('navigation', { name: 'Shortcuts' })).getByRole('link', { current: 'page' }).textContent).toContain('Calls')
 })
 
 test('analytics compares with the period before and reads by keyboard', async () => {

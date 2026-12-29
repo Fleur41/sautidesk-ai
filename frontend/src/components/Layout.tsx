@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, Bot, CalendarDays, ChartLine, History, LayoutDashboard, LogOut, Menu, PhoneCall, Search, Users, X } from 'lucide-react'
+import { Bell, Bot, CalendarDays, ChartLine, History, House, LayoutDashboard, LogOut, Menu, PhoneCall, Search, Users, X } from 'lucide-react'
 import { type SubmitEvent, Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../lib/api'
@@ -17,6 +17,38 @@ const NAV = [
   { to: '/settings', label: 'Agent Settings', icon: Bot },
   { to: '/notifications', label: 'Notifications', icon: Bell },
 ]
+
+/** The bar at the bottom of small screens. `also` lists other pages that belong to the same place. */
+const SHORTCUTS = [
+  { to: '/', label: 'Home', icon: House },
+  { to: '/live', label: 'Calls', icon: PhoneCall, also: '/calls' },
+  { to: '/appointments', label: 'Bookings', icon: CalendarDays },
+  { to: '/settings', label: 'Settings', icon: Bot },
+]
+
+function BottomBar() {
+  const { pathname } = useLocation()
+  return (
+    <nav
+      aria-label="Shortcuts"
+      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 mx-auto grid max-w-md grid-cols-4 rounded-2xl bg-navy p-1.5 shadow-lg lg:hidden"
+    >
+      {SHORTCUTS.map(({ to, label, icon: Icon, also }) => {
+        const active = pathname === to || (also !== undefined && pathname.startsWith(also))
+        return (
+          <Link
+            key={to}
+            to={to}
+            aria-current={active ? 'page' : undefined}
+            className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold ${active ? 'bg-navy-soft text-teal-300' : 'text-slate-300'}`}
+          >
+            <Icon className="size-5" aria-hidden /> {label}
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}
 
 function Logo() {
   return (
@@ -168,11 +200,12 @@ export function Layout() {
           {initialsOf(user?.full_name)}
         </span>
       </header>
-      <main id="main" className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
+      <main id="main" className="mx-auto max-w-7xl px-4 pt-6 pb-28 sm:px-8 sm:pt-8 lg:pb-8">
         <Suspense fallback={<Loading />}>
           <Outlet />
         </Suspense>
       </main>
+      <BottomBar />
     </div>
   )
 }

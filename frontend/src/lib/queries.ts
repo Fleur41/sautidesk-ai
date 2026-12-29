@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './api'
-import type { Agent, Business, Dashboard, Service, User } from './types'
+import type { Agent, Business, CallDetail, Dashboard, Service, User } from './types'
 
 const RARELY_CHANGES = 5 * 60_000
 
@@ -14,6 +14,10 @@ export const useAgent = () => useQuery({ queryKey: ['agent'], queryFn: () => api
 
 export const useServices = () =>
   useQuery({ queryKey: ['services'], queryFn: () => api.get<Service[]>('/services') })
+
+/** Live updates add each new line to this while the call goes on. */
+export const useCall = (id: string) =>
+  useQuery({ queryKey: ['call', id], queryFn: () => api.get<CallDetail>(`/calls/${encodeURIComponent(id)}`) })
 
 /** For after a change: fetch again everything shown under these keys. */
 export function useRefresh() {
