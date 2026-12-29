@@ -34,7 +34,8 @@ Fork the repository on GitHub, or accept the transfer from the previous owner.
 ## 2. Create the database
 
 1. On Neon, create a project. Choose the region **AWS US East (N. Virginia)**, near the server.
-2. Press **Connect** and copy the address that starts with `postgresql://`. It contains a password.
+2. Press **Connect** and copy the address that starts with `postgresql://`. It contains a password, so
+   press **Show password** first if you see `****` in it.
 
 ## 3. Get a model key
 
@@ -67,15 +68,26 @@ more reliable.
    | Name | Value |
    | --- | --- |
    | `LLM_API_KEY` | The key from step 3 |
-   | `DATABASE_URL` | The address from step 2 |
+   | `DATABASE_URL` | The address from step 2. It contains `neon.tech`, never `localhost` |
    | `BREVO_API_KEY`, `EMAIL_FROM` | The key and the confirmed address from step 5, or leave empty |
    | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | From step 4, or leave empty |
    | `TWILIO_PHONE_NUMBER` | Your number with its `+` code, or leave empty |
    | `DEMO_PASSWORD` | At least 8 characters to create a demo clinic, or leave empty |
    | `OWNER_EMAIL` | Leave empty for now |
 
-3. The first build takes several minutes. Then open the address Render shows, such as
-   `https://sautidesk.onrender.com`. You should see the sign-in page.
+   Leave **Blueprint Path** empty.
+3. Submit the form once. Submitting it again makes a second copy of the service.
+4. The first build takes several minutes. Then open the address Render shows at the top of the service.
+   Render may add letters to the name, as in `https://sautidesk-ab12.onrender.com`. You should see the
+   sign-in page.
+
+If the deploy fails, open it under **Deploys** and read the last lines of the log. Correct the value
+under **Environment**, then choose **Save, rebuild, and deploy**.
+
+| The log says | What to correct |
+| --- | --- |
+| `LLM_API_KEY is not set to a real key` | `LLM_API_KEY` is empty or is not a key |
+| `Connect call failed ('127.0.0.1', 5432)` | `DATABASE_URL` is empty or points to `localhost`. Use the address from Neon |
 
 For the demo clinic, sign in as `demo@sautidesk.example` with your `DEMO_PASSWORD`. For your own
 business, choose **Create a business account**.
