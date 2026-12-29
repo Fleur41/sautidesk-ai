@@ -157,8 +157,8 @@ Changing a password signs out every device.
 
 ## What is not finished
 
-- It has not been tried on a real phone line. Speech quality, reply speed and the Kiswahili voice are
-  untested, and so are the Gemini settings above.
+- It has not been tried on a real phone line, only with simulated calls. Speech quality, reply speed and
+  the Kiswahili voice are untested.
 - Password emails have not been tried with a real Brevo account.
 - The Android app has no push notifications and does not work offline.
 - Only one copy of the server may run, because live updates are kept in its memory.
