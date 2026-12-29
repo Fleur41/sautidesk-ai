@@ -109,7 +109,7 @@ fun PrimaryButton(
     }
 }
 
-/** For the actions beside the main one. [danger] is for ending, cancelling and deleting. */
+/** For the actions beside the main one. [danger] is for ending, cancelling and deleting; [accent] opens the main thing. */
 @Composable
 fun SecondaryButton(
     text: String,
@@ -117,6 +117,7 @@ fun SecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     danger: Boolean = false,
+    accent: Boolean = false,
 ) {
     Button(
         onClick,
@@ -124,8 +125,16 @@ fun SecondaryButton(
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (danger) SautiColors.DangerDeep else SautiColors.CardRaised,
-            contentColor = if (danger) SautiColors.Danger else SautiColors.Text,
+            containerColor = when {
+                danger -> SautiColors.DangerDeep
+                accent -> SautiColors.TealDeep
+                else -> SautiColors.CardRaised
+            },
+            contentColor = when {
+                danger -> SautiColors.Danger
+                accent -> SautiColors.Teal
+                else -> SautiColors.Text
+            },
         ),
     ) { Text(text, style = MaterialTheme.typography.titleMedium) }
 }

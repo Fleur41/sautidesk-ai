@@ -138,18 +138,6 @@ class CallViewModel(private val api: SautiDeskApi, private val id: String) : Vie
     }
 }
 
-/** A line is sent again when the caller interrupts it. */
-internal fun Call.withMessage(message: CallMessage): Call {
-    val known = messages.any { it.id == message.id }
-    return copy(
-        messages = if (known) {
-            messages.map { if (it.id == message.id) message.copy(createdAt = it.createdAt) else it }
-        } else {
-            messages + message
-        },
-    )
-}
-
 private const val SAY_LIMIT = 300
 
 @Composable
@@ -212,10 +200,7 @@ fun CallScreen(api: SautiDeskApi, id: String, onBack: () -> Unit) {
 
     if (asking && call != null) {
         if (call.isLive) {
-            ConfirmDialog(
-                "End this call?", "The caller is cut off straight away, without a goodbye.", "End call",
-                model::end, { asking = false },
-            )
+            EndCallDialog(model::end) { asking = false }
         } else {
             ConfirmDialog(
                 "Delete this call?",
@@ -224,6 +209,18 @@ fun CallScreen(api: SautiDeskApi, id: String, onBack: () -> Unit) {
             )
         }
     }
+}
+
+@Composable
+internal fun EndCallDialog(onEnd: () -> Unit, onDismiss: () -> Unit) = ConfirmDialog(
+    "End this call?", "The caller is cut off straight away, without a goodbye.", "End call", onEnd, onDismiss,
+)
+
+/** Who said a line, and their colour. */
+internal fun speaker(message: CallMessage) = when (message.role) {
+    "caller" -> "CALLER" to SautiColors.Blue
+    "staff" -> "YOUR TEAM" to SautiColors.Amber
+    else -> "SAUTIDESK AI" to SautiColors.Teal
 }
 
 @Composable
@@ -257,11 +254,7 @@ private fun Finished(call: Call, zone: ZoneId) = SautiCard(Modifier.fillMaxWidth
 
 @Composable
 private fun Line(message: CallMessage, zone: ZoneId) {
-    val (name, color) = when (message.role) {
-        "caller" -> "CALLER" to SautiColors.Blue
-        "staff" -> "YOUR TEAM" to SautiColors.Amber
-        else -> "SAUTIDESK AI" to SautiColors.Teal
-    }
+    val (name, color) = speaker(message)
     SautiCard(Modifier.fillMaxWidth()) {
         Row {
             Text(name, Modifier.weight(1f), color = color, style = MaterialTheme.typography.labelMedium)

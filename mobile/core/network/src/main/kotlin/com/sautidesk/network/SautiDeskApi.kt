@@ -103,6 +103,9 @@ class SautiDeskApi(
 
     suspend fun call(id: String): Call = get("/calls/$id")
 
+    /** Lists leave the conversations out; this adds them. */
+    suspend fun withConversations(calls: List<Call>): List<Call> = calls.map { call(it.id) }
+
     /** Hangs up. The call shows as ended once the phone company confirms it. */
     suspend fun endCall(id: String) { authorized("POST", "/calls/$id/end") }
 

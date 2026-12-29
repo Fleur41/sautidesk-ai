@@ -2,8 +2,10 @@ package com.sautidesk.calls
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
@@ -11,7 +13,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -20,18 +26,22 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sautidesk.designsystem.CollectWhileVisible
 import com.sautidesk.designsystem.ErrorCard
+import com.sautidesk.designsystem.ErrorText
 import com.sautidesk.designsystem.MutedText
 import com.sautidesk.designsystem.NextPage
 import com.sautidesk.designsystem.RowCard
 import com.sautidesk.designsystem.SautiCard
+import com.sautidesk.designsystem.SautiColors
 import com.sautidesk.designsystem.SautiTextField
 import com.sautidesk.designsystem.ScreenHeader
 import com.sautidesk.designsystem.ScreenList
+import com.sautidesk.designsystem.SecondaryButton
 import com.sautidesk.designsystem.SectionTitle
 import com.sautidesk.designsystem.Waveform
 import com.sautidesk.designsystem.dayAndTime
 import com.sautidesk.designsystem.duration
 import com.sautidesk.designsystem.label
+import com.sautidesk.designsystem.languageName
 import com.sautidesk.network.ApiException
 import com.sautidesk.network.Call
 import com.sautidesk.network.LiveEvent
@@ -65,6 +75,9 @@ data class CallsState(
     val zone: ZoneId? = null,
     val refreshing: Boolean = true,
     val error: String? = null,
+    /** The live call that is being ended. */
+    val ending: String? = null,
+    val endError: String? = null,
 )
 
 class CallsViewModel(private val api: SautiDeskApi) : ViewModel() {
@@ -88,9 +101,37 @@ class CallsViewModel(private val api: SautiDeskApi) : ViewModel() {
             _state.update { it.copy(refreshing = !quiet || it.history == null, error = null) }
             delay(wait)
             val zone = _state.value.zone ?: ZoneId.of(api.business().timezone)
-            val live = api.calls(statuses = listOf("in_progress")).items
+            val live = api.withConversations(api.calls(statuses = listOf("in_progress")).items)
             val history = firstPages(pages, ::fetch)
-            _state.update { it.copy(live = live, history = history, zone = zone) }
+            _state.update { state ->
+                val fresh = live.map { call -> call.withNewerLinesOf(state.live.find { it.id == call.id }) }
+                state.copy(live = fresh, history = history, zone = zone)
+            }
+        }
+    }
+
+    fun onEvent(event: LiveEvent) {
+        when (event) {
+            is LiveEvent.Message -> _state.update { state ->
+                state.copy(live = state.live.map { if (it.id == event.callId) it.withMessage(event.message) else it })
+            }
+            is LiveEvent.CallChanged, is LiveEvent.CallDeleted, LiveEvent.Connected -> load(quiet = true)
+            LiveEvent.AppointmentChanged -> Unit
+        }
+    }
+
+    /** A live event reports the end. */
+    fun end(id: String) {
+        if (_state.value.ending != null) return
+        _state.update { it.copy(ending = id, endError = null) }
+        viewModelScope.launch {
+            val problem = try {
+                api.endCall(id)
+                null
+            } catch (error: ApiException) {
+                error.message
+            }
+            _state.update { it.copy(ending = null, endError = problem) }
         }
     }
 
@@ -128,9 +169,8 @@ fun CallsScreen(api: SautiDeskApi, onOpen: (id: String) -> Unit) {
         model.load(quiet = true)
         onPauseOrDispose {}
     }
-    CollectWhileVisible(api.events) {
-        if (it is LiveEvent.CallChanged || it is LiveEvent.CallDeleted || it == LiveEvent.Connected) model.load(quiet = true)
-    }
+    CollectWhileVisible(api.events, model::onEvent)
+    var asking by rememberSaveable { mutableStateOf<String?>(null) }
     ScreenList(state.refreshing, { model.load() }) {
         item {
             if (state.live.isEmpty()) {
@@ -140,7 +180,10 @@ fun CallsScreen(api: SautiDeskApi, onOpen: (id: String) -> Unit) {
             }
         }
         state.error?.let { message -> item { ErrorCard(message) { model.load() } } }
-        items(state.live, { "live-${it.id}" }) { LiveCard(it) { onOpen(it.id) } }
+        state.endError?.let { message -> item { ErrorText(message) } }
+        items(state.live, { "live-${it.id}" }) { call ->
+            LiveCall(call, state.ending == null, { onOpen(call.id) }, { asking = call.id })
+        }
         if (state.history != null && state.live.isEmpty()) item {
             SautiCard(Modifier.fillMaxWidth()) {
                 Text("No calls right now", style = MaterialTheme.typography.titleMedium)
@@ -173,12 +216,44 @@ fun CallsScreen(api: SautiDeskApi, onOpen: (id: String) -> Unit) {
         }
         if (history.hasMore && state.error == null) item { NextPage(history.page, model::loadMore) }
     }
+    // Gone by itself when the call ends first.
+    state.live.find { it.id == asking }?.let { call -> EndCallDialog({ model.end(call.id) }) { asking = null } }
 }
 
+private const val PREVIEW_LINES = 3
+
 @Composable
-private fun LiveCard(call: Call, onOpen: () -> Unit) = SautiCard(Modifier.fillMaxWidth(), onClick = onOpen) {
-    LiveBar(call)
-    Text(call.callerName, style = MaterialTheme.typography.titleLarge)
-    Waveform()
-    MutedText("Tap to follow the conversation")
-}
+private fun LiveCall(call: Call, canEnd: Boolean, onOpen: () -> Unit, onEnd: () -> Unit) =
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        SautiCard(Modifier.fillMaxWidth()) {
+            LiveBar(call)
+            Text("Customer", Modifier.padding(top = 8.dp), color = SautiColors.Muted, style = MaterialTheme.typography.bodySmall)
+            Text(call.callerName, style = MaterialTheme.typography.titleLarge)
+            if (call.callerName != call.fromNumber) MutedText(call.fromNumber)
+            Text(
+                "AI receptionist · ${languageName(call.language)}",
+                color = SautiColors.Teal,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Waveform()
+        }
+        SectionTitle("Conversation timeline")
+        SautiCard(Modifier.fillMaxWidth()) {
+            if (call.messages.isEmpty()) MutedText("The conversation appears here as it happens.")
+            call.messages.takeLast(PREVIEW_LINES).forEach { message ->
+                val (name, color) = speaker(message)
+                Text(name, color = color, style = MaterialTheme.typography.labelMedium)
+                Text(
+                    message.text,
+                    Modifier.padding(bottom = 6.dp),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SecondaryButton("Open transcript", onOpen, Modifier.weight(1f), accent = true)
+            SecondaryButton("End call", onEnd, Modifier.weight(1f), canEnd, danger = true)
+        }
+    }

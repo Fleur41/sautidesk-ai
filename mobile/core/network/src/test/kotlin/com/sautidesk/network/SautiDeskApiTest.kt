@@ -155,6 +155,16 @@ class SautiDeskApiTest {
         assertEquals("""{"greeting":"","kiswahili_enabled":false}""", body)
     }
 
+    @Test fun `live lines replace their earlier version and survive a refresh`() {
+        fun line(id: Long, text: String) = CallMessage(id, "agent", text)
+        val listed = Call("c1", "+1", "in_progress", startedAt = Instant.EPOCH)
+        val shown = listed.withMessage(line(1, "Hello")).withMessage(line(2, "How can")).withMessage(line(2, "How"))
+        assertEquals(listOf("Hello", "How"), shown.messages.map { it.text })
+        val fetched = listed.copy(messages = listOf(line(1, "Hello!")))
+        assertEquals(listOf("Hello!", "How"), fetched.withNewerLinesOf(shown).messages.map { it.text })
+        assertEquals(fetched, fetched.withNewerLinesOf(null))
+    }
+
     @Test fun `live events renew an expired token and carry on`() = runBlocking {
         val api = api(MemoryStore(Tokens("old", "r1")))
         val events = withTimeout(10_000) { api.events.take(3).toList() }

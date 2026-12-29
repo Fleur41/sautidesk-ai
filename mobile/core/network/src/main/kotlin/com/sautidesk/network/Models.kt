@@ -127,6 +127,24 @@ data class Call(
 ) : Item {
     val isLive get() = endedAt == null
     val callerName get() = customer?.displayName ?: fromNumber
+
+    /** Adds a live line, or replaces it: a line is sent again when the caller interrupts it. */
+    fun withMessage(message: CallMessage): Call {
+        val known = messages.any { it.id == message.id }
+        return copy(
+            messages = if (known) {
+                messages.map { if (it.id == message.id) message.copy(createdAt = it.createdAt) else it }
+            } else {
+                messages + message
+            },
+        )
+    }
+
+    /** Keeps the lines that arrived live while this copy was on its way. IDs follow the conversation. */
+    fun withNewerLinesOf(shown: Call?): Call {
+        val last = messages.lastOrNull()?.id ?: 0
+        return copy(messages = messages + shown?.messages.orEmpty().filter { it.id > last })
+    }
 }
 
 @Serializable
