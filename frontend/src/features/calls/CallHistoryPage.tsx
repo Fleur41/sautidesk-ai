@@ -7,6 +7,12 @@ import { LANGUAGES } from '../../lib/format'
 import type { Call, Page } from '../../lib/types'
 import { CallRow, STATUS_LABELS } from './CallRow'
 
+/** What the dashboard counts as answered and missed, so that its figures can open the calls behind them. */
+const GROUPS: Record<string, { label: string; statuses: string[] }> = {
+  answered: { label: 'All answered', statuses: ['in_progress', 'completed', 'escalated'] },
+  unanswered: { label: 'Missed or dropped', statuses: ['missed', 'failed'] },
+}
+
 export default function CallHistoryPage() {
   const { params, page, change } = useFilters()
   const filters = {
@@ -17,7 +23,7 @@ export default function CallHistoryPage() {
 
   const { data, isPending, isError, error, refetch, isPlaceholderData } = useQuery({
     queryKey: ['calls', filters, page],
-    queryFn: () => api.get<Page<Call>>('/calls', { ...filters, page }),
+    queryFn: () => api.get<Page<Call>>('/calls', { ...filters, status: GROUPS[filters.status]?.statuses ?? filters.status, page }),
     placeholderData: keepPreviousData,
   })
   const filtered = Object.values(filters).some(Boolean)
@@ -30,6 +36,11 @@ export default function CallHistoryPage() {
           <SearchBox label="Search by name, number or summary" value={filters.q} onChange={(q) => change({ q })} />
           <select aria-label="Status" className={inputStyle} value={filters.status} onChange={(event) => change({ status: event.target.value })}>
             <option value="">Any status</option>
+            {Object.entries(GROUPS).map(([value, { label }]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
             {Object.entries(STATUS_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}

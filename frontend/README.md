@@ -22,7 +22,7 @@ Sign in with the account the backend's seed command created, or create a busines
 | Page | What you can do |
 | --- | --- |
 | Search box | Find customers and calls from any page |
-| Dashboard | See today's calls and bookings, what callers are saying right now, whether the agent is online, and what is still worth setting up |
+| Dashboard | See today's calls and bookings, what callers are saying right now, whether the agent is online, and what is still worth setting up; click a number to open the calls or bookings behind it |
 | Live Calls | Follow the transcript, see who is calling and what the agent did, type a line for the agent to say, end the call |
 | Call History | Search, filter, read transcripts; the owner can delete a call |
 | Appointments | Browse by month, or as a list grouped by day; book, move, confirm, complete or cancel |

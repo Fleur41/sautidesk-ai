@@ -83,6 +83,16 @@ export function AppointmentForm({
   })
   const stale = save.error instanceof ApiError && save.error.code === 'stale_record'
   const ready = (customer || draft) && (!movable || chosen)
+  /** The next thing to fill in, so that a locked button explains itself. */
+  const nextStep = () => {
+    if (!customer && !draft) return 'Choose a customer, or add a new one.'
+    if (!movable || chosen) return ''
+    if (!serviceId) return 'Choose a service to see the free times.'
+    if (!day) return 'Choose a day to see the free times.'
+    if (slots.length) return 'Choose a time.'
+    return availability.isSuccess ? 'Choose another day. This one has no free times.' : ''
+  }
+  const hint = nextStep()
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (ready) save.mutate()
@@ -150,6 +160,9 @@ export function AppointmentForm({
         <textarea className={`${inputStyle} py-2`} rows={2} maxLength={5000} value={notes} onChange={(event) => setNotes(event.target.value)} />
       </Field>
       <FormError error={stale ? new Error('Someone else changed this appointment. Close it and open it again to see the change.') : save.error} />
+      <p role="status" className="text-center text-sm text-muted empty:hidden">
+        {hint}
+      </p>
       <Button type="submit" className="w-full" loading={save.isPending} disabled={!ready || stale}>
         {original ? 'Save changes' : 'Book appointment'}
       </Button>

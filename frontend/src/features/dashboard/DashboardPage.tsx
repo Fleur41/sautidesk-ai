@@ -10,13 +10,19 @@ import type { Agent, Call, Dashboard, Metric, Notification, Page } from '../../l
 import { CallRow } from '../calls/CallRow'
 import { NotificationRow } from '../notifications/NotificationRow'
 
-function Figure({ label, metric, moreIsBad = false }: { label: string; metric: Metric; moreIsBad?: boolean }) {
+/** One of today's figures. All of it opens the list behind it. */
+function Figure({ label, metric, to, moreIsBad = false }: { label: string; metric: Metric; to: string; moreIsBad?: boolean }) {
   const change = metric.today - metric.yesterday
   const good = change > 0 !== moreIsBad
   const Arrow = change > 0 ? ArrowUp : ArrowDown
   return (
-    <div className="bg-night px-5 py-4 sm:px-8 sm:py-6">
-      <dt className="text-sm text-slate-300">{label}</dt>
+    <div className="group relative bg-night px-5 py-4 transition-colors hover:bg-night-soft sm:px-8 sm:py-6">
+      <dt className="text-sm text-slate-300">
+        <Link to={to} className="flex items-center justify-between gap-2 -outline-offset-4 after:absolute after:inset-0">
+          {label}
+          <ArrowRight className="size-4 shrink-0 text-slate-500 transition-colors group-hover:text-voice" aria-hidden />
+        </Link>
+      </dt>
       <dd>
         <span className="block font-display text-4xl leading-tight font-medium tabular-nums sm:text-5xl">{metric.today}</span>
         <span className={`mt-1 flex items-center gap-1 text-xs ${change === 0 ? 'text-slate-400' : good ? 'text-voice' : 'text-red-300'}`}>
@@ -57,18 +63,18 @@ function FrontDesk({ data, agent }: { data: Dashboard; agent?: Agent }) {
             <Link to="/live" className={buttonStyle('voice')}>
               View live calls <ArrowRight className="size-4" aria-hidden />
             </Link>
-            <p className="text-sm text-slate-300">
+            <Link to="/appointments" className="py-2 text-sm text-slate-300 hover:underline">
               <strong className="text-white tabular-nums">{data.upcoming_this_week}</strong> bookings still to come this week
-            </p>
+            </Link>
           </div>
         </div>
         {data.agent_online && <Wave bars={56} className="h-20 justify-between gap-1 max-sm:hidden lg:h-44" />}
       </div>
       <dl className="grid grid-cols-2 gap-px border-t border-white/10 bg-white/10 xl:grid-cols-4">
-        <Figure label="Total calls" metric={data.total_calls} />
-        <Figure label="Answered" metric={data.answered_calls} />
-        <Figure label="Missed" metric={data.missed_calls} moreIsBad />
-        <Figure label="Bookings made" metric={data.bookings_made} />
+        <Figure label="Total calls" metric={data.total_calls} to="/calls" />
+        <Figure label="Answered" metric={data.answered_calls} to="/calls?status=answered" />
+        <Figure label="Missed" metric={data.missed_calls} to="/calls?status=unanswered" moreIsBad />
+        <Figure label="Bookings made" metric={data.bookings_made} to="/appointments" />
       </dl>
     </section>
   )

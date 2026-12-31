@@ -154,13 +154,17 @@ test('booking for a new customer adds them first', async () => {
   const user = userEvent.setup()
   session.write({ access_token: 'a', refresh_token: 'r' })
   open('/appointments?open=new')
+  expect(await screen.findByText('Choose a customer, or add a new one.')).toBeTruthy()
   await user.click(await screen.findByRole('button', { name: 'Add a new customer' }))
+  expect(screen.getByText('Choose a service to see the free times.')).toBeTruthy()
   await user.type(screen.getByLabelText('Customer name'), 'Grace')
   await user.type(screen.getByLabelText(/Phone number/), '0712345678')
   await user.selectOptions(screen.getByLabelText('Service'), 's1')
   const book = screen.getByRole('button', { name: 'Book appointment' })
   expect(book).toHaveProperty('disabled', true)
+  expect(await screen.findByText('Choose a time.')).toBeTruthy()
   await user.click(await screen.findByRole('radio', { name: '10:30' }))
+  expect(screen.queryByText('Choose a time.')).toBeNull()
   await user.click(book)
   await waitFor(() => expect(sent).toHaveLength(2))
   expect(sent.filter(([, path]) => path === '/customers')).toHaveLength(1)
@@ -275,6 +279,22 @@ test('a live call shows its details and what the agent did', async () => {
   await user.click(screen.getByRole('button', { name: 'Call info' }))
   expect(screen.getByRole('link', { name: 'Open customer' }).getAttribute('href')).toBe('/customers/k1')
   expect(within(screen.getByRole('navigation', { name: 'Shortcuts' })).getByRole('link', { current: 'page' }).textContent).toContain('Calls')
+})
+
+test('a figure on the dashboard opens the calls it counts', async () => {
+  const user = userEvent.setup()
+  session.write({ access_token: 'a', refresh_token: 'r' })
+  const metric = { today: 1, yesterday: 0 }
+  ANSWERS['/dashboard'] = {
+    agent_online: true, agent_name: 'Sauti', total_calls: metric, answered_calls: metric, missed_calls: metric,
+    bookings_made: metric, upcoming_this_week: 0, unread_notifications: 0, live_calls: [], recent_calls: [],
+  }
+  open('/')
+  await user.click(await screen.findByRole('link', { name: 'Missed' }))
+  expect((await screen.findByLabelText<HTMLSelectElement>('Status')).selectedOptions[0]?.text).toBe('Missed or dropped')
+  expect(await screen.findByText('Asked about prices.')).toBeTruthy()
+  const asked = vi.mocked(fetch).mock.calls.map(([url]) => new URL(String(url))).findLast((url) => url.pathname.endsWith('/calls'))
+  expect(asked?.searchParams.getAll('status')).toEqual(['missed', 'failed'])
 })
 
 test('analytics compares with the period before and reads by keyboard', async () => {
