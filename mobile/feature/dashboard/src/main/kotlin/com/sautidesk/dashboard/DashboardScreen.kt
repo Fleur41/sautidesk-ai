@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Badge
@@ -20,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -115,6 +117,9 @@ fun DashboardScreen(
     onOpenCall: (id: String) -> Unit,
     onAddBooking: () -> Unit,
     onViewCalls: () -> Unit,
+    onAnswered: () -> Unit,
+    onMissed: () -> Unit,
+    onBookings: () -> Unit,
     onAgentSetup: () -> Unit,
     onCustomers: () -> Unit,
     onNotifications: () -> Unit,
@@ -136,7 +141,7 @@ fun DashboardScreen(
         }
         state.error?.let { message -> item { ErrorCard(message, { model.load() }) } }
         val data = state.data ?: return@ScreenList
-        overview(data, onOpenCall)
+        overview(data, onOpenCall, onAnswered, onMissed, onBookings)
         item { SectionTitle("Quick actions") }
         item {
             Row(Modifier.height(IntrinsicSize.Max), Arrangement.spacedBy(12.dp)) {
@@ -166,7 +171,13 @@ fun DashboardScreen(
     }
 }
 
-private fun LazyListScope.overview(data: Dashboard, onOpenCall: (String) -> Unit) {
+private fun LazyListScope.overview(
+    data: Dashboard,
+    onOpenCall: (String) -> Unit,
+    onAnswered: () -> Unit,
+    onMissed: () -> Unit,
+    onBookings: () -> Unit,
+) {
     item {
         HeroCard(
             "AI RECEPTIONIST",
@@ -179,18 +190,16 @@ private fun LazyListScope.overview(data: Dashboard, onOpenCall: (String) -> Unit
     item { SectionTitle("Today at a glance") }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricCard("Calls answered", data.answeredCalls, Modifier.weight(1f))
-            MetricCard("Bookings made", data.bookingsMade, Modifier.weight(1f))
+            MetricCard("Calls answered", data.answeredCalls, onAnswered, Modifier.weight(1f))
+            MetricCard("Bookings made", data.bookingsMade, onBookings, Modifier.weight(1f))
         }
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MetricCard("Calls missed", data.missedCalls, Modifier.weight(1f))
-            SautiCard(Modifier.weight(1f)) {
-                Text("Still to come", color = SautiColors.Muted, style = MaterialTheme.typography.bodySmall)
-                Text("${data.upcomingThisWeek}", style = MaterialTheme.typography.headlineLarge)
-                Text("bookings this week", color = SautiColors.Lime, style = MaterialTheme.typography.bodySmall)
-            }
+            MetricCard("Calls missed", data.missedCalls, onMissed, Modifier.weight(1f))
+            FigureCard(
+                "Still to come", data.upcomingThisWeek, "bookings this week", SautiColors.Lime, onBookings, Modifier.weight(1f),
+            )
         }
     }
     if (data.liveCalls.isNotEmpty()) {
@@ -218,11 +227,20 @@ private fun QuickAction(text: String, @DrawableRes icon: Int, onClick: () -> Uni
     }
 
 @Composable
-private fun MetricCard(label: String, metric: Metric, modifier: Modifier) = SautiCard(modifier) {
-    Text(label, color = SautiColors.Muted, style = MaterialTheme.typography.bodySmall)
-    Text("${metric.today}", style = MaterialTheme.typography.headlineLarge)
-    Text("${metric.yesterday} yesterday", color = SautiColors.Teal, style = MaterialTheme.typography.bodySmall)
-}
+private fun MetricCard(label: String, metric: Metric, onOpen: () -> Unit, modifier: Modifier) =
+    FigureCard(label, metric.today, "${metric.yesterday} yesterday", SautiColors.Teal, onOpen, modifier)
+
+/** A number that opens the list behind it. */
+@Composable
+private fun FigureCard(label: String, figure: Int, note: String, noteColor: Color, onOpen: () -> Unit, modifier: Modifier) =
+    SautiCard(modifier, onClick = onOpen) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), color = SautiColors.Muted, style = MaterialTheme.typography.bodySmall)
+            Icon(painterResource(R.drawable.ic_chevron), null, Modifier.size(18.dp), tint = SautiColors.Muted)
+        }
+        Text("$figure", style = MaterialTheme.typography.headlineLarge)
+        Text(note, color = noteColor, style = MaterialTheme.typography.bodySmall)
+    }
 
 @Composable
 private fun LiveCard(call: Call, onOpen: (String) -> Unit) = SautiCard(Modifier.fillMaxWidth(), onClick = { onOpen(call.id) }) {

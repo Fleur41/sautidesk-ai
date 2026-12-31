@@ -15,6 +15,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
@@ -30,6 +33,8 @@ import androidx.navigation.compose.rememberNavController
 import com.sautidesk.bookings.BookingFormScreen
 import com.sautidesk.bookings.BookingScreen
 import com.sautidesk.bookings.BookingsScreen
+import com.sautidesk.bookings.Shown
+import com.sautidesk.calls.CallGroup
 import com.sautidesk.calls.CallScreen
 import com.sautidesk.calls.CallsScreen
 import com.sautidesk.customers.CustomerFormScreen
@@ -64,6 +69,9 @@ fun MainScreen(api: SautiDeskApi, asked: String?, onAskedShown: () -> Unit) {
     val route = entry?.destination?.route
     val savedAt by api.savedAt.collectAsStateWithLifecycle()
     val back: () -> Unit = { if (nav.previousBackStackEntry != null) nav.popBackStack() }
+    // What a number on Home asks the next tab to show.
+    var calls by rememberSaveable { mutableStateOf<CallGroup?>(null) }
+    var bookings by rememberSaveable { mutableStateOf<Shown?>(null) }
     val openCall = { id: String -> nav.open("call/$id") }
     val openBooking = { id: String -> nav.open("booking/$id") }
     val openCustomer = { id: String -> nav.open("customer/$id") }
@@ -79,15 +87,18 @@ fun MainScreen(api: SautiDeskApi, asked: String?, onAskedShown: () -> Unit) {
                     api, openCall,
                     onAddBooking = { nav.open("new-booking") },
                     onViewCalls = { nav.show(Tab.Calls) },
+                    onAnswered = { calls = CallGroup.Answered; nav.show(Tab.Calls) },
+                    onMissed = { calls = CallGroup.Missed; nav.show(Tab.Calls) },
+                    onBookings = { bookings = Shown.Upcoming; nav.show(Tab.Bookings) },
                     onAgentSetup = { nav.show(Tab.Settings) },
                     onCustomers = { nav.open("customers") },
                     onNotifications = { nav.open("notifications") },
                 )
             }
-            composable(Tab.Calls.name) { CallsScreen(api, openCall) }
+            composable(Tab.Calls.name) { CallsScreen(api, calls, { calls = null }, openCall) }
             composable("call/{id}") { CallScreen(api, it.recordId, back, openCustomer) }
             composable(Tab.Bookings.name) {
-                BookingsScreen(api, openBooking, onCreate = { nav.open("new-booking") })
+                BookingsScreen(api, bookings, { bookings = null }, openBooking, onCreate = { nav.open("new-booking") })
             }
             composable("booking/{id}") {
                 val id = it.recordId

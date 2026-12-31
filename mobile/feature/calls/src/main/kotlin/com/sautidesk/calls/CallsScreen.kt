@@ -12,6 +12,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,9 +62,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** What the numbers on Home count, so that they can open the calls behind them. */
+enum class CallGroup(val statuses: Set<String>) {
+    Answered(setOf("completed", "escalated")),
+    Missed(setOf("missed", "failed")),
+}
+
 data class CallsState(
     val query: String = "",
-    val status: String? = null,
+    /** Empty shows them all. */
+    val statuses: Set<String> = emptySet(),
     val live: List<Call> = emptyList(),
     val history: Page<Call>? = null,
     val zone: ZoneId? = null,
@@ -85,7 +93,12 @@ class CallsViewModel(private val api: SautiDeskApi) : ViewModel() {
     }
 
     fun filter(status: String?) {
-        _state.update { it.copy(status = status) }
+        _state.update { it.copy(statuses = setOfNotNull(status)) }
+        load(pages = 1)
+    }
+
+    fun show(group: CallGroup) {
+        _state.update { it.copy(query = "", statuses = group.statuses, history = null) }
         load(pages = 1)
     }
 
@@ -142,7 +155,7 @@ class CallsViewModel(private val api: SautiDeskApi) : ViewModel() {
     }
 
     private suspend fun fetch(page: Int) = with(_state.value) {
-        api.calls(page, query, status?.let(::listOf) ?: FINISHED_CALLS.keys.toList())
+        api.calls(page, query, statuses.ifEmpty { FINISHED_CALLS.keys }.toList())
     }
 
     private fun run(work: suspend () -> Unit) {
@@ -159,8 +172,14 @@ class CallsViewModel(private val api: SautiDeskApi) : ViewModel() {
 }
 
 @Composable
-fun CallsScreen(api: SautiDeskApi, onOpen: (id: String) -> Unit) {
+fun CallsScreen(api: SautiDeskApi, asked: CallGroup?, onAskedShown: () -> Unit, onOpen: (id: String) -> Unit) {
     val model = viewModel { CallsViewModel(api) }
+    LaunchedEffect(asked) {
+        if (asked != null) {
+            model.show(asked)
+            onAskedShown()
+        }
+    }
     val state by model.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(model) {
         model.load(quiet = true)
@@ -191,15 +210,16 @@ fun CallsScreen(api: SautiDeskApi, onOpen: (id: String) -> Unit) {
         item { SautiTextField(state.query, model::search, "Search by name, number or summary", maxLength = 100) }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                (mapOf<String?, String>(null to "All") + FINISHED_CALLS).forEach { (status, name) ->
-                    FilterChip(state.status == status, { model.filter(status) }, { Text(name) })
+                FilterChip(state.statuses.isEmpty(), { model.filter(null) }, { Text("All") })
+                FINISHED_CALLS.forEach { (status, name) ->
+                    FilterChip(status in state.statuses, { model.filter(status) }, { Text(name) })
                 }
             }
         }
         val history = state.history ?: return@ScreenList
         val zone = state.zone ?: return@ScreenList
         if (history.items.isEmpty()) item {
-            MutedText(if (state.query.isBlank() && state.status == null) "No finished calls yet." else "No calls match.")
+            MutedText(if (state.query.isBlank() && state.statuses.isEmpty()) "No finished calls yet." else "No calls match.")
         }
         items(history.items, { it.id }) { call ->
             RowCard(

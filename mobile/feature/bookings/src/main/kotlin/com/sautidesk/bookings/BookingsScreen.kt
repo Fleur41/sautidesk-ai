@@ -11,6 +11,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -128,8 +129,20 @@ class BookingsViewModel(private val api: SautiDeskApi) : ViewModel() {
 }
 
 @Composable
-fun BookingsScreen(api: SautiDeskApi, onOpen: (id: String) -> Unit, onCreate: () -> Unit) {
+fun BookingsScreen(
+    api: SautiDeskApi,
+    asked: Shown?,
+    onAskedShown: () -> Unit,
+    onOpen: (id: String) -> Unit,
+    onCreate: () -> Unit,
+) {
     val model = viewModel { BookingsViewModel(api) }
+    LaunchedEffect(asked) {
+        if (asked != null) {
+            model.show(asked)
+            onAskedShown()
+        }
+    }
     val state by model.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(model) {
         model.load(quiet = true)

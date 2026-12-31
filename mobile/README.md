@@ -17,7 +17,7 @@ Sign in with the demo account the backend's seed command created, or create a bu
 
 | Screen | What you can do |
 | --- | --- |
-| Home | See today's calls and bookings, whether the agent is online, and what is being said on live calls; jump to a new booking, the calls, the customers or the settings |
+| Home | See today's calls and bookings, whether the agent is online, and what is being said on live calls; tap a number to open the calls or bookings behind it; jump to a new booking, the calls, the customers or the settings |
 | Calls | See the latest lines of each live call and end it from the list; open one to read the whole transcript or type a line for the agent to say; search and read past calls; the owner can delete one |
 | Bookings | See upcoming, past and cancelled appointments; book, move, confirm, complete or cancel |
 | Customers | Opened from Home, a call or a booking. Search and sort everyone who has called or booked; add or edit a customer; see their appointments and calls, phone or email them, and book for them |
