@@ -13,6 +13,31 @@ when nobody visits, so the first page can take about a minute.
 
 **Phone number:** not connected yet. It will be added here.
 
+![The web dashboard, showing that the agent is online, a live call and the day's numbers](images/screenshots/web-dashboard.png)
+
+**Contents:** [Screenshots](#screenshots) · [Architecture](#architecture) · [What it does](#what-it-does) ·
+[What it is built with](#what-it-is-built-with) · [Run it](#run-it-on-your-computer) · [Contributor](#contributor)
+
+## Screenshots
+
+All of them show a made-up clinic with sample customers and calls.
+
+### Web dashboard
+
+| Follow a call as it happens |
+| --- |
+| ![A live call with its transcript, and a box to type a line for the agent to say](images/screenshots/web-live-call.png) |
+
+| Appointments | Analytics |
+| --- | --- |
+| ![A month calendar beside the upcoming appointments](images/screenshots/web-appointments.png) | ![Calls, bookings and trends for the last 30 days](images/screenshots/web-analytics.png) |
+
+### Android app
+
+| Home | Live call | Bookings | Notifications |
+| --- | --- | --- | --- |
+| ![The agent's status and the day's numbers](images/screenshots/app-home.png) | ![A live call with its latest lines](images/screenshots/app-calls.png) | ![Upcoming appointments by day](images/screenshots/app-bookings.png) | ![Reminders, new bookings and missed calls](images/screenshots/app-notifications.png) |
+
 ## Architecture
 
 One backend serves the phone agent, the web dashboard and the Android app, so a booking made on a call
@@ -100,6 +125,8 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - Live transcripts, with the option to type a line for the agent to say or to end the call
 - Call history, bookings, customers, analytics and alerts
+- An Android app with push notifications for new bookings, missed calls and callers who need a person,
+  which also shows its last copy of each screen without a connection
 - Settings for the agent's greeting, voice, languages, knowledge, services and hours
 
 ## What it is built with
@@ -110,7 +137,7 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Language model | Gemini by default online; any OpenAI-style service, Claude or a free local model also works |
 | Backend | Python, FastAPI, SQLAlchemy, Alembic, PostgreSQL |
 | Web | React, TypeScript, Vite, Tailwind CSS, TanStack Query |
-| Android | Kotlin, Jetpack Compose, Coroutines |
+| Android | Kotlin, Jetpack Compose, Coroutines, Firebase Cloud Messaging |
 | Hosting | Render and Neon |
 
 ## Where things are
@@ -119,7 +146,7 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | --- | --- | --- |
 | [backend/](backend/README.md) | Phone agent, booking rules, API | Online; tested with simulated calls, not yet on a real phone line |
 | [frontend/](frontend/README.md) | Web dashboard | Online; all pages work |
-| [mobile/](mobile/README.md) | Native Android app | Home, calls, bookings, customers, settings and notifications work |
+| [mobile/](mobile/README.md) | Native Android app | All screens and push notifications work; tested on an emulator |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Decisions and known limits | |
 | [docs/HANDOVER.md](docs/HANDOVER.md) | Put it online, step by step | Followed for the online version |
 
@@ -148,6 +175,10 @@ To use a real phone number, see
 (cd frontend && npm test)
 (cd mobile && ./gradlew :core:network:test)
 ```
+
+## Contributor
+
+Designed and built by [Fleur41](https://github.com/Fleur41).
 
 ## Licence
 
