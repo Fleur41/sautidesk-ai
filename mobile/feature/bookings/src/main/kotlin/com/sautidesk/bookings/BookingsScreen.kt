@@ -27,6 +27,7 @@ import com.sautidesk.designsystem.MutedText
 import com.sautidesk.designsystem.NextPage
 import com.sautidesk.designsystem.OpenArrow
 import com.sautidesk.designsystem.PrimaryButton
+import com.sautidesk.designsystem.R
 import com.sautidesk.designsystem.SautiCard
 import com.sautidesk.designsystem.SautiColors
 import com.sautidesk.designsystem.ScreenHeader
@@ -147,7 +148,7 @@ fun BookingsScreen(api: SautiDeskApi, onOpen: (id: String) -> Unit, onCreate: ()
                 }
             }
         }
-        item { PrimaryButton("+  Create appointment", onCreate) }
+        item { PrimaryButton("Create appointment", onCreate, icon = R.drawable.ic_add) }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
                 Shown.entries.forEach { FilterChip(state.shown == it, { model.show(it) }, { Text(it.name) }) }

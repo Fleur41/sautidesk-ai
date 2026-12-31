@@ -79,6 +79,11 @@ class SautiDeskApiTest {
                         error(504, "One at a time")
                     }
                 }
+                "/api/v1/notifications" -> MockResponse(body = """{"items":[$ALERT],"total":1,"page":1,"page_size":20}""")
+                "/api/v1/notifications/n1/read", "/api/v1/notifications/read-all" -> {
+                    sent = "${request.method} ${request.url.encodedPath.removePrefix("/api/v1")}"
+                    MockResponse(code = 204)
+                }
                 "/api/v1/calls/c9" -> MockResponse(code = 204)
                 "/api/v1/appointments/availability" -> MockResponse(body = """{"slots":["2027-01-04T10:00:00+03:00"]}""")
                 "/api/v1/appointments" -> MockResponse(body = """{"items":[],"total":0,"page":1,"page_size":20}""")
@@ -173,6 +178,16 @@ class SautiDeskApiTest {
         val api = api(MemoryStore(Tokens("fresh", "r1")))
         val listed = listOf("c1", "c2").map { Call(it, "+1", "in_progress", startedAt = Instant.EPOCH) }
         assertEquals(listOf("c1", "c2"), api.withConversations(listed).map { it.id })
+    }
+
+    @Test fun `notifications say what they are about and can be read`() = runBlocking {
+        val api = api(MemoryStore(Tokens("fresh", "r1")))
+        val alert = api.notifications().items.single()
+        assertEquals(listOf(true, "c1", null), listOf(alert.unread, alert.callId, alert.appointmentId))
+        api.readNotification(alert.id)
+        assertEquals("POST /notifications/n1/read", sent)
+        api.readAllNotifications()
+        assertEquals("POST /notifications/read-all", sent)
     }
 
     @Test fun `registers the phone for notifications`() = runBlocking {
@@ -295,6 +310,8 @@ class SautiDeskApiTest {
 
 private const val CALL =
     """{"id":"ID","from_number":"+1","status":"missed","started_at":"2026-12-29T08:00:00+03:00","customer":null}"""
+private const val ALERT =
+    """{"id":"n1","type":"missed_call","title":"Missed call","body":"+1","data":{"call_id":"c1"},"read_at":null,"created_at":"2026-12-29T08:00:00+03:00"}"""
 private const val CUSTOMER =
     """{"id":"p1","name":"Amina","phone":"+254700555101","email":null,"language":"sw","notes":"","total_calls":3,"last_call_at":null}"""
 private const val AGENT =

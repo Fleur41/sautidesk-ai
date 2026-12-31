@@ -74,9 +74,12 @@ fun Brand(modifier: Modifier = Modifier) =
     }
 
 @Composable
-fun ScreenHeader(title: String, subtitle: String, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Brand(Modifier.padding(bottom = 10.dp))
+fun ScreenHeader(title: String, subtitle: String, action: @Composable () -> Unit = {}) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Brand(Modifier.weight(1f))
+            action()
+        }
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
         Text(subtitle, color = SautiColors.Muted, style = MaterialTheme.typography.bodyMedium)
     }
@@ -161,6 +164,7 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     loading: Boolean = false,
     enabled: Boolean = true,
+    @DrawableRes icon: Int? = null,
 ) {
     Button(
         onClick,
@@ -174,6 +178,7 @@ fun PrimaryButton(
                 strokeWidth = 2.dp,
             )
         } else {
+            icon?.let { Icon(painterResource(it), null, Modifier.padding(end = 8.dp).size(32.dp)) }
             Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
         }
     }

@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -26,7 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sautidesk.designsystem.Avatar
-import com.sautidesk.designsystem.Badge
+import com.sautidesk.designsystem.Badge as StatusBadge
 import com.sautidesk.designsystem.CollectWhileVisible
 import com.sautidesk.designsystem.ErrorCard
 import com.sautidesk.designsystem.HeroCard
@@ -113,6 +117,7 @@ fun DashboardScreen(
     onViewCalls: () -> Unit,
     onAgentSetup: () -> Unit,
     onCustomers: () -> Unit,
+    onNotifications: () -> Unit,
 ) {
     val model = viewModel { DashboardViewModel(api) }
     val state by model.state.collectAsStateWithLifecycle()
@@ -127,7 +132,7 @@ fun DashboardScreen(
             ScreenHeader(
                 listOfNotNull(greeting(LocalTime.now().hour), name).joinToString(", "),
                 "Here's what's happening with your business today.",
-            )
+            ) { Bell(state.data?.unreadNotifications ?: 0, onNotifications) }
         }
         state.error?.let { message -> item { ErrorCard(message, { model.load() }) } }
         val data = state.data ?: return@ScreenList
@@ -195,6 +200,17 @@ private fun LazyListScope.overview(data: Dashboard, onOpenCall: (String) -> Unit
 }
 
 @Composable
+private fun Bell(unread: Int, onClick: () -> Unit) = IconButton(onClick) {
+    BadgedBox({
+        if (unread > 0) Badge(containerColor = SautiColors.Lime, contentColor = SautiColors.Midnight) {
+            Text(if (unread > 99) "99+" else "$unread", Modifier.clearAndSetSemantics {})
+        }
+    }) {
+        Icon(painterResource(R.drawable.ic_alerts), if (unread > 0) "Notifications, $unread unread" else "Notifications")
+    }
+}
+
+@Composable
 private fun QuickAction(text: String, @DrawableRes icon: Int, onClick: () -> Unit, modifier: Modifier) =
     SautiCard(modifier, SautiColors.CardRaised, onClick) {
         Icon(painterResource(icon), null, tint = SautiColors.Teal)
@@ -221,7 +237,7 @@ private fun LiveCard(call: Call, onOpen: (String) -> Unit) = SautiCard(Modifier.
             )
             MutedText(call.fromNumber)
         }
-        Badge("LIVE", SautiColors.Lime)
+        StatusBadge("LIVE", SautiColors.Lime)
     }
     call.messages.lastOrNull()?.let {
         Text(

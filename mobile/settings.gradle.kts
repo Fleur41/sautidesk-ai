@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 rootProject.name = "SautiDesk"
 include(":app", ":core:designsystem", ":core:network")
 include(":feature:auth", ":feature:dashboard", ":feature:calls", ":feature:bookings")
-include(":feature:customers", ":feature:settings")
+include(":feature:customers", ":feature:notifications", ":feature:settings")

@@ -72,6 +72,7 @@ dependencies {
     implementation(project(":feature:calls"))
     implementation(project(":feature:bookings"))
     implementation(project(":feature:customers"))
+    implementation(project(":feature:notifications"))
     implementation(project(":feature:settings"))
     implementation(libs.activity.compose)
     implementation(libs.navigation.compose)

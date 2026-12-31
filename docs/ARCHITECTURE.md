@@ -110,7 +110,7 @@ agent's voice to say.
 | Settings | `/agent`, `/business`, `/business/hours`, `/business/faqs`, `/services` |
 
 Android modules so far: `app`; `core` (designsystem, network); `feature` (auth, dashboard,
-calls, bookings, customers, settings). For offline use, `core:network` keeps
+calls, bookings, customers, notifications, settings). For offline use, `core:network` keeps
 the server's last answers (`SavedResponses`) and returns them when it cannot be reached. It is read-only.
 Features depend on core and never on each other.
 

@@ -113,7 +113,7 @@ class CallsViewModel(private val api: SautiDeskApi) : ViewModel() {
                 state.copy(live = state.live.map { if (it.id == event.callId) it.withMessage(event.message) else it })
             }
             is LiveEvent.CallChanged, is LiveEvent.CallDeleted, LiveEvent.Connected -> load(quiet = true)
-            LiveEvent.AppointmentChanged -> Unit
+            LiveEvent.AppointmentChanged, LiveEvent.NotificationCreated -> Unit
         }
     }
 

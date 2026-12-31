@@ -243,6 +243,7 @@ sealed interface LiveEvent {
     data class CallDeleted(val id: String) : LiveEvent
     data class Message(val callId: String, val message: CallMessage) : LiveEvent
     data object AppointmentChanged : LiveEvent
+    data object NotificationCreated : LiveEvent
 }
 
 @Serializable
@@ -276,7 +277,24 @@ data class Dashboard(
     @SerialName("upcoming_this_week") val upcomingThisWeek: Int,
     @SerialName("live_calls") val liveCalls: List<Call>,
     @SerialName("recent_calls") val recentCalls: List<Call>,
+    @SerialName("unread_notifications") val unreadNotifications: Int,
 )
+
+/** An alert for the team. It is read for everyone once one person has read it. */
+@Serializable
+data class Notification(
+    override val id: String,
+    val type: String,
+    val title: String,
+    val body: String,
+    private val data: Map<String, String> = emptyMap(),
+    @SerialName("read_at") val readAt: Time? = null,
+    @SerialName("created_at") val createdAt: Time,
+) : Item {
+    val unread get() = readAt == null
+    val callId get() = data["call_id"]
+    val appointmentId get() = data["appointment_id"]
+}
 
 @Serializable
 internal data class ForgotPasswordRequest(val email: String)

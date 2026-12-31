@@ -28,6 +28,7 @@ import com.sautidesk.designsystem.MutedText
 import com.sautidesk.designsystem.NextPage
 import com.sautidesk.designsystem.OpenArrow
 import com.sautidesk.designsystem.PrimaryButton
+import com.sautidesk.designsystem.R
 import com.sautidesk.designsystem.SautiCard
 import com.sautidesk.designsystem.SautiTextField
 import com.sautidesk.designsystem.ScreenList
@@ -125,7 +126,7 @@ fun CustomersScreen(api: SautiDeskApi, onBack: () -> Unit, onOpen: (id: String) 
     ScreenList(state.refreshing, { model.load() }) {
         item { BackHeader("Customers", onBack) }
         item { MutedText("Everyone who has called or booked.") }
-        item { PrimaryButton("+  Add customer", onAdd) }
+        item { PrimaryButton("Add customer", onAdd, icon = R.drawable.ic_add) }
         item { SautiTextField(state.query, model::search, "Search by name, phone or email", maxLength = 100) }
         item {
             Chips {

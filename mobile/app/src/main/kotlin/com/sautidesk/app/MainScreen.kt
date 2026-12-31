@@ -40,6 +40,7 @@ import com.sautidesk.designsystem.OfflineBanner
 import com.sautidesk.designsystem.R
 import com.sautidesk.designsystem.SautiColors
 import com.sautidesk.network.SautiDeskApi
+import com.sautidesk.notifications.NotificationsScreen
 import com.sautidesk.settings.SettingsScreen
 
 private enum class Tab(val label: String, @param:DrawableRes val icon: Int) {
@@ -80,6 +81,7 @@ fun MainScreen(api: SautiDeskApi, asked: String?, onAskedShown: () -> Unit) {
                     onViewCalls = { nav.show(Tab.Calls) },
                     onAgentSetup = { nav.show(Tab.Settings) },
                     onCustomers = { nav.open("customers") },
+                    onNotifications = { nav.open("notifications") },
                 )
             }
             composable(Tab.Calls.name) { CallsScreen(api, openCall) }
@@ -98,6 +100,7 @@ fun MainScreen(api: SautiDeskApi, asked: String?, onAskedShown: () -> Unit) {
                     nav.navigate("booking/$id") { popUpTo(NEW_BOOKING) { inclusive = true } }
                 }
             }
+            composable("notifications") { NotificationsScreen(api, back, openCall, openBooking) }
             composable("customers") { CustomersScreen(api, back, openCustomer) { nav.open("new-customer") } }
             composable("customer/{id}") {
                 val id = it.recordId

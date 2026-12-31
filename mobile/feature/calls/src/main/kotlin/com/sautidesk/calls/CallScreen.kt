@@ -112,7 +112,7 @@ class CallViewModel(private val api: SautiDeskApi, private val id: String) : Vie
             is LiveEvent.Message -> if (event.callId == id) {
                 _state.update { it.copy(call = it.call?.withMessage(event.message)) }
             }
-            LiveEvent.AppointmentChanged -> Unit
+            LiveEvent.AppointmentChanged, LiveEvent.NotificationCreated -> Unit
         }
     }
 

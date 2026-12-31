@@ -237,6 +237,13 @@ class SautiDeskApi(
     suspend fun changeAppointment(id: String, change: AppointmentChange): Appointment =
         json.decodeFromString(authorized("PATCH", "/appointments/$id", json.encodeToString(change)))
 
+    /** Newest first. */
+    suspend fun notifications(page: Int = 1): Page<Notification> = get("/notifications", "page" to page)
+
+    suspend fun readNotification(id: String) { authorized("POST", "/notifications/$id/read") }
+
+    suspend fun readAllNotifications() { authorized("POST", "/notifications/read-all") }
+
     /** Sends push notifications to this phone until signing out. The id comes from Firebase. */
     suspend fun registerDevice(installationId: String) {
         authorized("PUT", "/devices", json.encodeToString(DeviceDetails(installationId)))
@@ -417,6 +424,7 @@ class SautiDeskApi(
             "call.deleted" -> LiveEvent.CallDeleted(field("id")).also { saved?.clear() }
             "call.message" -> LiveEvent.Message(field("call_id"), json.decodeFromJsonElement(data!!))
             "appointment.updated" -> LiveEvent.AppointmentChanged
+            "notification.created" -> LiveEvent.NotificationCreated
             else -> null
         }
     }
