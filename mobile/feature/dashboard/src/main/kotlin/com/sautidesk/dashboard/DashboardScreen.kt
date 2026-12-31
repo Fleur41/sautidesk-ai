@@ -30,7 +30,9 @@ import com.sautidesk.designsystem.Badge
 import com.sautidesk.designsystem.CollectWhileVisible
 import com.sautidesk.designsystem.ErrorCard
 import com.sautidesk.designsystem.HeroCard
+import com.sautidesk.designsystem.IconTile
 import com.sautidesk.designsystem.MutedText
+import com.sautidesk.designsystem.OpenArrow
 import com.sautidesk.designsystem.R
 import com.sautidesk.designsystem.RowCard
 import com.sautidesk.designsystem.SautiCard
@@ -49,6 +51,8 @@ import com.sautidesk.network.SautiDeskApi
 import com.sautidesk.network.User
 import java.time.LocalTime
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -73,9 +77,11 @@ class DashboardViewModel(private val api: SautiDeskApi) : ViewModel() {
         _state.update { it.copy(loading = !quiet || it.data == null, error = null) }
         job = viewModelScope.launch {
             try {
-                val user = api.me()
-                val data = api.dashboard()
-                val live = api.withConversations(data.liveCalls)
+                val (user, data, live) = coroutineScope {
+                    val user = async { api.me() }
+                    val data = api.dashboard()
+                    Triple(user.await(), data, api.withConversations(data.liveCalls))
+                }
                 _state.update { state ->
                     val shown = state.data?.liveCalls.orEmpty()
                     val fresh = live.map { call -> call.withNewerLinesOf(shown.find { it.id == call.id }) }
@@ -106,6 +112,7 @@ fun DashboardScreen(
     onAddBooking: () -> Unit,
     onViewCalls: () -> Unit,
     onAgentSetup: () -> Unit,
+    onCustomers: () -> Unit,
 ) {
     val model = viewModel { DashboardViewModel(api) }
     val state by model.state.collectAsStateWithLifecycle()
@@ -132,6 +139,18 @@ fun DashboardScreen(
                 QuickAction("Add booking", R.drawable.ic_add, onAddBooking, each)
                 QuickAction("View calls", R.drawable.ic_calls, onViewCalls, each)
                 QuickAction("Agent setup", R.drawable.ic_settings, onAgentSetup, each)
+            }
+        }
+        item {
+            SautiCard(Modifier.fillMaxWidth(), onClick = onCustomers) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconTile(R.drawable.ic_customers)
+                    Column(Modifier.weight(1f)) {
+                        Text("Customers", style = MaterialTheme.typography.titleMedium)
+                        MutedText("Everyone who has called or booked.")
+                    }
+                    OpenArrow()
+                }
             }
         }
         item { SectionTitle("Recent calls") }

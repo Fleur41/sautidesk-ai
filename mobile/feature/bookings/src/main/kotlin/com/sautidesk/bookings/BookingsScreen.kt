@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -33,9 +32,10 @@ import com.sautidesk.designsystem.SautiColors
 import com.sautidesk.designsystem.ScreenHeader
 import com.sautidesk.designsystem.ScreenList
 import com.sautidesk.designsystem.SectionTitle
+import com.sautidesk.designsystem.bookingColor
+import com.sautidesk.designsystem.bookingStatus
 import com.sautidesk.designsystem.clockTime
 import com.sautidesk.designsystem.dayName
-import com.sautidesk.designsystem.label
 import com.sautidesk.network.ApiException
 import com.sautidesk.network.Appointment
 import com.sautidesk.network.LiveEvent
@@ -47,6 +47,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -82,9 +84,12 @@ class BookingsViewModel(private val api: SautiDeskApi) : ViewModel() {
     fun load(quiet: Boolean = false) = run {
         val pages = _state.value.list?.page ?: 1
         _state.update { it.copy(refreshing = !quiet || it.list == null, error = null) }
-        val zone = _state.value.zone ?: ZoneId.of(api.business().timezone)
-        val thisWeek = api.dashboard().upcomingThisWeek
-        val list = firstPages(pages, ::fetch)
+        val (zone, thisWeek, list) = coroutineScope {
+            val zone = async { _state.value.zone ?: ZoneId.of(api.business().timezone) }
+            val thisWeek = async { api.dashboard().upcomingThisWeek }
+            val list = async { firstPages(pages, ::fetch) }
+            Triple(zone.await(), thisWeek.await(), list.await())
+        }
         _state.update { it.copy(list = list, thisWeek = thisWeek, zone = zone) }
     }
 
@@ -161,14 +166,6 @@ fun BookingsScreen(api: SautiDeskApi, onOpen: (id: String) -> Unit, onCreate: ()
     }
 }
 
-internal fun statusName(status: String) = if (status == "no_show") "Did not come" else label(status)
-
-internal fun statusColor(status: String): Color = when (status) {
-    "pending" -> SautiColors.Amber
-    "cancelled", "no_show" -> SautiColors.Muted
-    else -> SautiColors.Teal
-}
-
 @Composable
 private fun AppointmentCard(appointment: Appointment, zone: ZoneId, onOpen: () -> Unit) =
     SautiCard(Modifier.fillMaxWidth(), onClick = onOpen) {
@@ -177,11 +174,11 @@ private fun AppointmentCard(appointment: Appointment, zone: ZoneId, onOpen: () -
             Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
                 Text(
                     "${clockTime(appointment.startsAt, zone)} – ${clockTime(appointment.endsAt, zone)}",
-                    color = statusColor(appointment.status),
+                    color = bookingColor(appointment.status),
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(appointment.customer.displayName, style = MaterialTheme.typography.titleMedium)
-                MutedText("${appointment.service.name} · ${statusName(appointment.status)}")
+                MutedText("${appointment.service.name} · ${bookingStatus(appointment.status)}")
             }
             OpenArrow()
         }

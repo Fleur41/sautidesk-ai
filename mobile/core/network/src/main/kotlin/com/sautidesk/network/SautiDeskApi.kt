@@ -9,7 +9,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,12 +102,23 @@ class SautiDeskApi(
         page: Int = 1,
         query: String = "",
         statuses: List<String> = emptyList(),
-    ): Page<Call> = get("/calls", "page" to page, "q" to query.trim(), "status" to statuses)
+        customerId: String? = null,
+        pageSize: Int? = null,
+    ): Page<Call> = get(
+        "/calls",
+        "page" to page,
+        "q" to query.trim(),
+        "status" to statuses,
+        "customer_id" to customerId,
+        "page_size" to pageSize,
+    )
 
     suspend fun call(id: String): Call = get("/calls/$id")
 
     /** Lists leave the conversations out; this adds them. */
-    suspend fun withConversations(calls: List<Call>): List<Call> = calls.map { call(it.id) }
+    suspend fun withConversations(calls: List<Call>): List<Call> = coroutineScope {
+        calls.map { async { call(it.id) } }.awaitAll()
+    }
 
     /** Hangs up. The call shows as ended once the phone company confirms it. */
     suspend fun endCall(id: String) { authorized("POST", "/calls/$id/end") }
@@ -158,11 +172,28 @@ class SautiDeskApi(
         authorized("PATCH", "/services/$id", json.encodeToString(ServiceActive(active)))
     }
 
-    suspend fun customers(query: String): Page<Customer> =
-        get("/customers", "q" to query.trim(), "page_size" to 6, "sort" to if (query.isBlank()) "-created_at" else "name")
+    suspend fun customers(
+        page: Int = 1,
+        query: String = "",
+        newestFirst: Boolean = false,
+        pageSize: Int? = null,
+    ): Page<Customer> = get(
+        "/customers",
+        "page" to page,
+        "q" to query.trim(),
+        "sort" to if (newestFirst) "-created_at" else "name",
+        "page_size" to pageSize,
+    )
 
-    suspend fun createCustomer(name: String, phone: String): Customer =
-        json.decodeFromString(authorized("POST", "/customers", json.encodeToString(NewCustomer(name, phone))))
+    suspend fun customer(id: String): Customer = get("/customers/$id")
+
+    /** Changes the customer with this [id], or adds one when it is null. */
+    suspend fun saveCustomer(id: String?, details: CustomerDetails): Customer {
+        val body = json.encodeToString(details)
+        return json.decodeFromString(
+            if (id == null) authorized("POST", "/customers", body) else authorized("PATCH", "/customers/$id", body),
+        )
+    }
 
     suspend fun appointments(
         page: Int = 1,
@@ -170,6 +201,8 @@ class SautiDeskApi(
         before: Instant? = null,
         statuses: List<String> = emptyList(),
         latestFirst: Boolean = false,
+        customerId: String? = null,
+        pageSize: Int? = null,
     ): Page<Appointment> = get(
         "/appointments",
         "page" to page,
@@ -177,6 +210,8 @@ class SautiDeskApi(
         "starts_before" to before,
         "status" to statuses,
         "sort" to if (latestFirst) "-starts_at" else "starts_at",
+        "customer_id" to customerId,
+        "page_size" to pageSize,
     )
 
     suspend fun appointment(id: String): Appointment = get("/appointments/$id")

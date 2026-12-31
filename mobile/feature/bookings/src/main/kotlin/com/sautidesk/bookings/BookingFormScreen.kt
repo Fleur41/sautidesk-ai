@@ -41,6 +41,7 @@ import com.sautidesk.network.ApiException
 import com.sautidesk.network.Appointment
 import com.sautidesk.network.AppointmentChange
 import com.sautidesk.network.Customer
+import com.sautidesk.network.CustomerDetails
 import com.sautidesk.network.NewAppointment
 import com.sautidesk.network.SautiDeskApi
 import com.sautidesk.network.Service
@@ -49,6 +50,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -88,7 +91,12 @@ data class FormState(
             (!canMove || service != null && time != null)
 }
 
-class BookingFormViewModel(private val api: SautiDeskApi, private val id: String?) : ViewModel() {
+/** Changes the booking with this [id], or makes a new one, for [customerId] if that is known. */
+class BookingFormViewModel(
+    private val api: SautiDeskApi,
+    private val id: String?,
+    private val customerId: String?,
+) : ViewModel() {
     private val _state = MutableStateFlow(FormState())
     val state: StateFlow<FormState> = _state.asStateFlow()
     private var searching: Job? = null
@@ -100,24 +108,30 @@ class BookingFormViewModel(private val api: SautiDeskApi, private val id: String
         _state.update { it.copy(loadError = null) }
         viewModelScope.launch {
             try {
-                val zone = ZoneId.of(api.business().timezone)
-                val original = id?.let { api.appointment(it) }
-                val offered = api.services()
-                _state.update {
-                    it.copy(
-                        ready = true,
-                        zone = zone,
-                        // A service that is no longer offered stays possible for its own booking.
-                        services = (listOfNotNull(original?.service) + offered).distinctBy(Service::id),
-                        original = original,
-                        customer = original?.customer,
-                        service = original?.service,
-                        day = original?.startsAt?.atZone(zone)?.toLocalDate() ?: LocalDate.now(zone),
-                        time = original?.startsAt,
-                        notes = original?.notes.orEmpty(),
-                    )
+                coroutineScope {
+                    val business = async { api.business() }
+                    val services = async { api.services() }
+                    val known = async { customerId?.let { api.customer(it) } }
+                    val original = id?.let { api.appointment(it) }
+                    val zone = ZoneId.of(business.await().timezone)
+                    val offered = services.await()
+                    val customer = original?.customer ?: known.await()
+                    _state.update {
+                        it.copy(
+                            ready = true,
+                            zone = zone,
+                            // A service that is no longer offered stays possible for its own booking.
+                            services = (listOfNotNull(original?.service) + offered).distinctBy(Service::id),
+                            original = original,
+                            customer = customer,
+                            service = original?.service,
+                            day = original?.startsAt?.atZone(zone)?.toLocalDate() ?: LocalDate.now(zone),
+                            time = original?.startsAt,
+                            notes = original?.notes.orEmpty(),
+                        )
+                    }
+                    if (original == null) search("") else findTimes()
                 }
-                if (original == null) search("") else findTimes()
             } catch (error: ApiException) {
                 _state.update { it.copy(loadError = error.message) }
             }
@@ -130,7 +144,7 @@ class BookingFormViewModel(private val api: SautiDeskApi, private val id: String
         searching = viewModelScope.launch {
             if (text.isNotEmpty()) delay(300)
             try {
-                val found = api.customers(text).items
+                val found = api.customers(query = text, newestFirst = text.isBlank(), pageSize = 6).items
                 _state.update { it.copy(matches = found) }
             } catch (error: ApiException) {
                 _state.update { it.copy(error = error.message) }
@@ -197,7 +211,9 @@ class BookingFormViewModel(private val api: SautiDeskApi, private val id: String
                 } else {
                     // Kept once created: if the booking fails, trying again must not add them twice.
                     val customer = form.customer
-                        ?: api.createCustomer(form.name.trim(), form.phone.trim()).also(::choose)
+                        ?: api.saveCustomer(
+                            null, CustomerDetails(form.name.trim(), form.phone.trim(), email = null, language = "en", notes = ""),
+                        ).also(::choose)
                     api.book(
                         NewAppointment(
                             customer.id, form.service!!.id, form.time!!,
@@ -220,8 +236,14 @@ class BookingFormViewModel(private val api: SautiDeskApi, private val id: String
 }
 
 @Composable
-fun BookingFormScreen(api: SautiDeskApi, id: String?, onBack: () -> Unit, onSaved: (id: String) -> Unit) {
-    val model = viewModel { BookingFormViewModel(api, id) }
+fun BookingFormScreen(
+    api: SautiDeskApi,
+    id: String?,
+    onBack: () -> Unit,
+    customerId: String? = null,
+    onSaved: (id: String) -> Unit,
+) {
+    val model = viewModel { BookingFormViewModel(api, id, customerId) }
     val state by model.state.collectAsStateWithLifecycle()
     var pickingDay by remember { mutableStateOf(false) }
     LaunchedEffect(state.saved) { state.saved?.let(onSaved) }

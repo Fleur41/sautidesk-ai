@@ -1,6 +1,8 @@
 package com.sautidesk.network
 
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.take
@@ -34,6 +36,8 @@ class SautiDeskApiTest {
     @Volatile private var refreshStatus = 200
     @Volatile private var query: String? = null
     @Volatile private var body: String? = null
+    @Volatile private var sent: String? = null
+    private val together = CountDownLatch(2)
 
     @Before fun start() {
         server.dispatcher = object : Dispatcher() {
@@ -52,6 +56,20 @@ class SautiDeskApiTest {
                 "/api/v1/appointments/a1" -> {
                     body = request.body?.utf8()
                     MockResponse(code = 422, body = REFUSED)
+                }
+                "/api/v1/customers", "/api/v1/customers/p1" -> {
+                    sent = "${request.method} ${request.url.encodedPath.removePrefix("/api/v1")}"
+                    body = request.body?.utf8()
+                    MockResponse(body = CUSTOMER)
+                }
+                "/api/v1/calls/c1", "/api/v1/calls/c2" -> {
+                    // Answers only once both have been asked for.
+                    together.countDown()
+                    if (together.await(5, TimeUnit.SECONDS)) {
+                        MockResponse(body = CALL.replace("ID", request.url.pathSegments.last()))
+                    } else {
+                        error(504, "One at a time")
+                    }
                 }
                 "/api/v1/agent" -> {
                     body = request.body?.utf8()
@@ -140,6 +158,23 @@ class SautiDeskApiTest {
         assertEquals("""{"expected_updated_at":"2026-12-28T10:00:00.123456Z","notes":""}""", body)
     }
 
+    @Test fun `conversations load at the same time and keep their order`() = runBlocking {
+        val api = api(MemoryStore(Tokens("fresh", "r1")))
+        val listed = listOf("c1", "c2").map { Call(it, "+1", "in_progress", startedAt = Instant.EPOCH) }
+        assertEquals(listOf("c1", "c2"), api.withConversations(listed).map { it.id })
+    }
+
+    @Test fun `saving a customer adds or changes them and clears an emptied field`() = runBlocking {
+        val api = api(MemoryStore(Tokens("fresh", "r1")))
+        val details = CustomerDetails("Amina", "0700555101", email = null, language = "sw", notes = "")
+        val saved = api.saveCustomer(null, details)
+        assertEquals("POST /customers", sent)
+        assertEquals("""{"name":"Amina","phone":"0700555101","email":null,"language":"sw","notes":""}""", body)
+        assertEquals(3, saved.totalCalls)
+        api.saveCustomer(saved.id, details)
+        assertEquals("PATCH /customers/p1", sent)
+    }
+
     @Test fun `a reset link can be asked for without signing in`() = runBlocking {
         val api = api(MemoryStore())
         api.forgotPassword("a@b.c")
@@ -177,6 +212,8 @@ class SautiDeskApiTest {
 
 private const val CALL =
     """{"id":"ID","from_number":"+1","status":"missed","started_at":"2026-12-29T08:00:00+03:00","customer":null}"""
+private const val CUSTOMER =
+    """{"id":"p1","name":"Amina","phone":"+254700555101","email":null,"language":"sw","notes":"","total_calls":3,"last_call_at":null}"""
 private const val AGENT =
     """{"enabled":true,"agent_name":"Sauti","greeting":"","greeting_sw":"","default_language":"en","kiswahili_enabled":true,"voice":"default","knowledge":""}"""
 private const val REFUSED =

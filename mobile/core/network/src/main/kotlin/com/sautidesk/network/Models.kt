@@ -104,9 +104,30 @@ data class AgentChange(
 data class Faq(val id: String, val question: String, val answer: String)
 
 @Serializable
-data class Customer(override val id: String, val name: String = "", val phone: String) : Item {
+data class Customer(
+    override val id: String,
+    val name: String = "",
+    val phone: String,
+    val email: String? = null,
+    val language: String = "en",
+    val notes: String = "",
+    @SerialName("created_at") val createdAt: Time? = null,
+    /** Only filled in by [SautiDeskApi.customers] and [SautiDeskApi.customer], like [lastCallAt]. */
+    @SerialName("total_calls") val totalCalls: Int = 0,
+    @SerialName("last_call_at") val lastCallAt: Time? = null,
+) : Item {
     val displayName get() = name.ifBlank { phone }
 }
+
+/** Without defaults, so that emptied fields are sent too and clear the old value. */
+@Serializable
+data class CustomerDetails(
+    val name: String,
+    val phone: String,
+    val email: String?,
+    val language: String,
+    val notes: String,
+)
 
 @Serializable
 data class Call(
@@ -226,9 +247,6 @@ sealed interface LiveEvent {
 
 @Serializable
 internal data class Slots(val slots: List<Time>)
-
-@Serializable
-internal data class NewCustomer(val name: String, val phone: String)
 
 @Serializable
 internal data class TeamPhone(@SerialName("escalation_phone") val phone: String?)

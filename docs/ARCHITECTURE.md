@@ -98,7 +98,7 @@ agent's voice to say.
 | Settings | `/agent`, `/business`, `/business/hours`, `/business/faqs`, `/services` |
 
 Android modules so far: `app`; `core` (designsystem, network); `feature` (auth, dashboard,
-calls, bookings, settings). An offline database gets its own module when it is built.
+calls, bookings, customers, settings). An offline database gets its own module when it is built.
 Features depend on core and never on each other.
 
 ## 20-day checklist

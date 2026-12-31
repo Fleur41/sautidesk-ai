@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +44,7 @@ import com.sautidesk.designsystem.ScreenList
 import com.sautidesk.designsystem.SecondaryButton
 import com.sautidesk.designsystem.SectionTitle
 import com.sautidesk.designsystem.Waveform
+import com.sautidesk.designsystem.callStatus
 import com.sautidesk.designsystem.clockTime
 import com.sautidesk.designsystem.dayAndTime
 import com.sautidesk.designsystem.duration
@@ -57,6 +59,8 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -86,13 +90,14 @@ class CallViewModel(private val api: SautiDeskApi, private val id: String) : Vie
         _state.update { it.copy(refreshing = !quiet || it.call == null, error = null) }
         job = viewModelScope.launch {
             try {
-                if (_state.value.call == null) {
-                    val zone = ZoneId.of(api.business().timezone)
-                    val owner = api.me().role == "owner"
-                    _state.update { it.copy(zone = zone, canDelete = owner) }
+                val first = _state.value.call == null
+                coroutineScope {
+                    val zone = async { if (first) ZoneId.of(api.business().timezone) else _state.value.zone }
+                    val owner = async { if (first) api.me().role == "owner" else _state.value.canDelete }
+                    val call = api.call(id)
+                    val (timezone, canDelete) = zone.await() to owner.await()
+                    _state.update { it.copy(call = call, zone = timezone, canDelete = canDelete, refreshing = false) }
                 }
-                val call = api.call(id)
-                _state.update { it.copy(call = call, refreshing = false) }
             } catch (error: ApiException) {
                 _state.update { it.copy(refreshing = false, error = error.message) }
             }
@@ -142,7 +147,7 @@ class CallViewModel(private val api: SautiDeskApi, private val id: String) : Vie
 private const val SAY_LIMIT = 300
 
 @Composable
-fun CallScreen(api: SautiDeskApi, id: String, onBack: () -> Unit) {
+fun CallScreen(api: SautiDeskApi, id: String, onBack: () -> Unit, onOpenCustomer: (id: String) -> Unit) {
     val model = viewModel { CallViewModel(api, id) }
     val state by model.state.collectAsStateWithLifecycle()
     var asking by rememberSaveable { mutableStateOf(false) }
@@ -193,6 +198,7 @@ fun CallScreen(api: SautiDeskApi, id: String, onBack: () -> Unit) {
         }
         // While live, the newest line is on top, next to the controls.
         items(if (call.isLive) call.messages.asReversed() else call.messages, { it.id }) { Line(it, state.zone) }
+        call.customer?.let { item { TextButton({ onOpenCustomer(it.id) }) { Text("See the customer") } } }
         if (!call.isLive && state.canDelete) item {
             state.actionError?.let { ErrorText(it) }
             SecondaryButton("Delete call", { asking = true }, Modifier.fillMaxWidth(), !state.busy, danger = true)
@@ -243,7 +249,7 @@ internal fun LiveBar(call: Call) = Surface(
 @Composable
 private fun Finished(call: Call, zone: ZoneId) = SautiCard(Modifier.fillMaxWidth()) {
     Badge(
-        if (call.outcome == "booked") "Booked" else statusName(call.status),
+        if (call.outcome == "booked") "Booked" else callStatus(call.status),
         if (call.outcome == "booked") SautiColors.Teal else SautiColors.Muted,
     )
     call.summary?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }

@@ -1,5 +1,6 @@
 package com.sautidesk.designsystem
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -31,7 +32,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -227,6 +232,10 @@ fun RowCard(title: String, status: String, active: Boolean, text: String?, foote
         }
     }
 
+/**
+ * Keeps what is typed itself: a [value] that comes back through a view model is a moment late, and
+ * writing that late copy into the box would drop letters typed in between.
+ */
 @Composable
 fun SautiTextField(
     value: String,
@@ -236,15 +245,40 @@ fun SautiTextField(
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     singleLine: Boolean = true,
     maxLength: Int = 120,
-) = OutlinedTextField(
-    value,
-    { onChange(it.take(maxLength)) },
-    modifier.fillMaxWidth(),
-    label = { Text(label) },
-    singleLine = singleLine,
-    shape = MaterialTheme.shapes.medium,
-    keyboardOptions = keyboard,
-)
+) {
+    var text by remember { mutableStateOf(value) }
+    val onTheirWay = remember { ArrayDeque<String>() } // Reported, and not come back yet.
+    LaunchedEffect(value) {
+        if (value in onTheirWay) {
+            while (onTheirWay.removeFirst() != value) Unit
+        } else {
+            text = value // Changed from outside, such as a line that was sent and cleared.
+        }
+    }
+    OutlinedTextField(
+        text,
+        {
+            val typed = it.take(maxLength)
+            if (typed != text) {
+                text = typed
+                onTheirWay += typed
+                onChange(typed)
+            }
+        },
+        modifier.fillMaxWidth(),
+        label = { Text(label) },
+        singleLine = singleLine,
+        shape = MaterialTheme.shapes.medium,
+        keyboardOptions = keyboard,
+    )
+}
+
+/** An icon at the start of a card that opens something. */
+@Composable
+fun IconTile(@DrawableRes icon: Int) =
+    Surface(shape = MaterialTheme.shapes.small, color = SautiColors.TealDeep, contentColor = SautiColors.Teal) {
+        Icon(painterResource(icon), null, Modifier.padding(10.dp).size(22.dp))
+    }
 
 /** The arrow at the end of a card that opens something. */
 @Composable

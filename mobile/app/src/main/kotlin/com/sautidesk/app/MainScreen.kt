@@ -30,6 +30,9 @@ import com.sautidesk.bookings.BookingScreen
 import com.sautidesk.bookings.BookingsScreen
 import com.sautidesk.calls.CallScreen
 import com.sautidesk.calls.CallsScreen
+import com.sautidesk.customers.CustomerFormScreen
+import com.sautidesk.customers.CustomerScreen
+import com.sautidesk.customers.CustomersScreen
 import com.sautidesk.dashboard.DashboardScreen
 import com.sautidesk.designsystem.R
 import com.sautidesk.designsystem.SautiColors
@@ -43,6 +46,9 @@ private enum class Tab(val label: String, @param:DrawableRes val icon: Int) {
     Settings("Settings", R.drawable.ic_settings),
 }
 
+/** The customer is left out when they are chosen in the form. */
+private const val NEW_BOOKING = "new-booking?customer={customer}"
+
 /** Everything behind the sign-in. This is the only place that knows how screens connect. */
 @Composable
 fun MainScreen(api: SautiDeskApi) {
@@ -51,6 +57,8 @@ fun MainScreen(api: SautiDeskApi) {
     val route = entry?.destination?.route
     val back: () -> Unit = { if (nav.previousBackStackEntry != null) nav.popBackStack() }
     val openCall = { id: String -> nav.open("call/$id") }
+    val openBooking = { id: String -> nav.open("booking/$id") }
+    val openCustomer = { id: String -> nav.open("customer/$id") }
 
     Scaffold(
         containerColor = SautiColors.Midnight,
@@ -63,22 +71,39 @@ fun MainScreen(api: SautiDeskApi) {
                     onAddBooking = { nav.open("new-booking") },
                     onViewCalls = { nav.show(Tab.Calls) },
                     onAgentSetup = { nav.show(Tab.Settings) },
+                    onCustomers = { nav.open("customers") },
                 )
             }
             composable(Tab.Calls.name) { CallsScreen(api, openCall) }
-            composable("call/{id}") { CallScreen(api, it.recordId, back) }
+            composable("call/{id}") { CallScreen(api, it.recordId, back, openCustomer) }
             composable(Tab.Bookings.name) {
-                BookingsScreen(api, onOpen = { id -> nav.open("booking/$id") }, onCreate = { nav.open("new-booking") })
+                BookingsScreen(api, openBooking, onCreate = { nav.open("new-booking") })
             }
             composable("booking/{id}") {
                 val id = it.recordId
-                BookingScreen(api, id, back, onEdit = { nav.open("booking/$id/edit") }, onOpenCall = openCall)
+                BookingScreen(api, id, back, { nav.open("booking/$id/edit") }, openCall, openCustomer)
             }
             composable("booking/{id}/edit") { BookingFormScreen(api, it.recordId, back, onSaved = { back() }) }
             composable(Tab.Settings.name) { SettingsScreen(api) }
-            composable("new-booking") {
-                BookingFormScreen(api, null, back) { id ->
-                    nav.navigate("booking/$id") { popUpTo("new-booking") { inclusive = true } }
+            composable(NEW_BOOKING) {
+                BookingFormScreen(api, null, back, it.arguments?.getString("customer")) { id ->
+                    nav.navigate("booking/$id") { popUpTo(NEW_BOOKING) { inclusive = true } }
+                }
+            }
+            composable("customers") { CustomersScreen(api, back, openCustomer) { nav.open("new-customer") } }
+            composable("customer/{id}") {
+                val id = it.recordId
+                CustomerScreen(
+                    api, id, back,
+                    onEdit = { nav.open("customer/$id/edit") },
+                    onBook = { nav.open("new-booking?customer=$id") },
+                    openBooking, openCall,
+                )
+            }
+            composable("customer/{id}/edit") { CustomerFormScreen(api, it.recordId, back, onSaved = { back() }) }
+            composable("new-customer") {
+                CustomerFormScreen(api, null, back) { id ->
+                    nav.navigate("customer/$id") { popUpTo("new-customer") { inclusive = true } }
                 }
             }
         }

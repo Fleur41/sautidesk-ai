@@ -6,13 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,7 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -33,6 +28,7 @@ import com.sautidesk.designsystem.BackHeader
 import com.sautidesk.designsystem.ErrorCard
 import com.sautidesk.designsystem.ErrorText
 import com.sautidesk.designsystem.HeroCard
+import com.sautidesk.designsystem.IconTile
 import com.sautidesk.designsystem.MutedText
 import com.sautidesk.designsystem.OpenArrow
 import com.sautidesk.designsystem.R
@@ -52,6 +48,8 @@ import com.sautidesk.network.SautiDeskApi
 import com.sautidesk.network.Service
 import com.sautidesk.network.summary
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -119,14 +117,18 @@ class SettingsViewModel(private val api: SautiDeskApi) : ViewModel() {
         viewModelScope.launch { api.logout() }
     }
 
-    private suspend fun fetch() = Settings(
-        api.agent(),
-        api.business(),
-        api.openingHours(),
-        api.faqs(),
-        api.services(includeInactive = true),
-        canEdit = api.me().role == "owner",
-    )
+    private suspend fun fetch() = coroutineScope {
+        val agent = async { api.agent() }
+        val business = async { api.business() }
+        val hours = async { api.openingHours() }
+        val faqs = async { api.faqs() }
+        val services = async { api.services(includeInactive = true) }
+        val user = async { api.me() }
+        Settings(
+            agent.await(), business.await(), hours.await(), faqs.await(), services.await(),
+            canEdit = user.await().role == "owner",
+        )
+    }
 }
 
 internal enum class Section(val title: String, @param:DrawableRes val icon: Int) {
@@ -233,9 +235,7 @@ private fun LazyListScope.overview(
     items(Section.entries) { section ->
         SautiCard(Modifier.fillMaxWidth(), onClick = { onOpen(section) }) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = MaterialTheme.shapes.small, color = SautiColors.TealDeep, contentColor = SautiColors.Teal) {
-                    Icon(painterResource(section.icon), null, Modifier.padding(10.dp).size(22.dp))
-                }
+                IconTile(section.icon)
                 Column(Modifier.weight(1f)) {
                     Text(section.title, style = MaterialTheme.typography.titleMedium)
                     MutedText(describe(section, settings))

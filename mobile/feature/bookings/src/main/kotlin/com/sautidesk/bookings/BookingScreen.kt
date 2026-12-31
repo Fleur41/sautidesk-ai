@@ -12,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -26,10 +25,13 @@ import com.sautidesk.designsystem.ConfirmDialog
 import com.sautidesk.designsystem.ErrorCard
 import com.sautidesk.designsystem.ErrorText
 import com.sautidesk.designsystem.Fact
+import com.sautidesk.designsystem.LinkButton
 import com.sautidesk.designsystem.PrimaryButton
 import com.sautidesk.designsystem.SautiCard
 import com.sautidesk.designsystem.ScreenList
 import com.sautidesk.designsystem.SecondaryButton
+import com.sautidesk.designsystem.bookingColor
+import com.sautidesk.designsystem.bookingStatus
 import com.sautidesk.designsystem.clockTime
 import com.sautidesk.designsystem.dayName
 import com.sautidesk.network.ApiException
@@ -42,6 +44,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -67,8 +71,11 @@ class BookingViewModel(private val api: SautiDeskApi, private val id: String) : 
         _state.update { it.copy(refreshing = !quiet || it.appointment == null, error = null) }
         job = viewModelScope.launch {
             try {
-                val business = _state.value.business ?: api.business()
-                val appointment = api.appointment(id)
+                val (business, appointment) = coroutineScope {
+                    val business = async { _state.value.business ?: api.business() }
+                    val appointment = api.appointment(id)
+                    business.await() to appointment
+                }
                 _state.update { it.copy(appointment = appointment, business = business, refreshing = false) }
             } catch (error: ApiException) {
                 _state.update { it.copy(refreshing = false, error = error.message) }
@@ -99,6 +106,7 @@ fun BookingScreen(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onOpenCall: (id: String) -> Unit,
+    onOpenCustomer: (id: String) -> Unit,
 ) {
     val model = viewModel { BookingViewModel(api, id) }
     val state by model.state.collectAsStateWithLifecycle()
@@ -116,7 +124,7 @@ fun BookingScreen(
         state.error?.let { message -> item { ErrorCard(message) { model.load() } } }
         val business = state.business
         if (appointment == null || business == null) return@ScreenList
-        item { Details(appointment, business, onOpenCall) }
+        item { Details(appointment, business, onOpenCall, onOpenCustomer) }
         state.saveError?.let { item { ErrorText(it) } }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -148,11 +156,15 @@ fun BookingScreen(
 }
 
 @Composable
-private fun Details(appointment: Appointment, business: Business, onOpenCall: (String) -> Unit) {
+private fun Details(
+    appointment: Appointment,
+    business: Business,
+    onOpenCall: (String) -> Unit,
+    onOpenCustomer: (String) -> Unit,
+) {
     val zone = ZoneId.of(business.timezone)
-    val links = LocalUriHandler.current
     SautiCard(Modifier.fillMaxWidth()) {
-        Badge(statusName(appointment.status), statusColor(appointment.status))
+        Badge(bookingStatus(appointment.status), bookingColor(appointment.status))
         Text(appointment.customer.displayName, style = MaterialTheme.typography.headlineSmall)
         Fact("Day", dayName(appointment.startsAt.atZone(zone).toLocalDate(), LocalDate.now(zone)))
         Fact("Time", "${clockTime(appointment.startsAt, zone)} – ${clockTime(appointment.endsAt, zone)} (${zone.id})")
@@ -161,13 +173,8 @@ private fun Details(appointment: Appointment, business: Business, onOpenCall: (S
         Fact("Phone", appointment.customer.phone)
         Fact("Booked by", if (appointment.source == "agent") "The AI agent" else "Your team")
         if (appointment.notes.isNotBlank()) Fact("Notes", appointment.notes)
-        TextButton({
-            try {
-                links.openUri("tel:${appointment.customer.phone}")
-            } catch (_: IllegalArgumentException) {
-                // This device has no phone app.
-            }
-        }) { Text("Call the customer") }
+        LinkButton("Call the customer", "tel:${appointment.customer.phone}")
+        TextButton({ onOpenCustomer(appointment.customer.id) }) { Text("See the customer") }
         appointment.callId?.let { TextButton({ onOpenCall(it) }) { Text("See the call it was booked on") } }
     }
 }

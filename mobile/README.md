@@ -17,9 +17,10 @@ Sign in with the demo account the backend's seed command created, or create a bu
 
 | Screen | What you can do |
 | --- | --- |
-| Home | See today's calls and bookings, whether the agent is online, and what is being said on live calls; jump to a new booking, the calls or the settings |
+| Home | See today's calls and bookings, whether the agent is online, and what is being said on live calls; jump to a new booking, the calls, the customers or the settings |
 | Calls | See the latest lines of each live call and end it from the list; open one to read the whole transcript or type a line for the agent to say; search and read past calls; the owner can delete one |
 | Bookings | See upcoming, past and cancelled appointments; book, move, confirm, complete or cancel |
+| Customers | Opened from Home, a call or a booking. Search and sort everyone who has called or booked; add or edit a customer; see their appointments and calls, phone or email them, and book for them |
 | Settings | Switch the agent on or off; change its languages, voice, greeting, opening hours, knowledge, services, questions, alerts and the team's number. Only the owner can change these |
 
 Business details such as the name and timezone are changed in the web app.
@@ -56,4 +57,5 @@ The release APK is unsigned without a `keystore.properties` file. See step 8 of
 | `feature:dashboard` | Home |
 | `feature:calls` | Call list, live call and transcript |
 | `feature:bookings` | Appointment list, details and booking form |
+| `feature:customers` | Customer list, profile and form |
 | `feature:settings` | The agent, opening hours, knowledge and alerts |

@@ -27,6 +27,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sautidesk.designsystem.CollectWhileVisible
 import com.sautidesk.designsystem.ErrorCard
 import com.sautidesk.designsystem.ErrorText
+import com.sautidesk.designsystem.FINISHED_CALLS
 import com.sautidesk.designsystem.MutedText
 import com.sautidesk.designsystem.NextPage
 import com.sautidesk.designsystem.RowCard
@@ -38,9 +39,9 @@ import com.sautidesk.designsystem.ScreenList
 import com.sautidesk.designsystem.SecondaryButton
 import com.sautidesk.designsystem.SectionTitle
 import com.sautidesk.designsystem.Waveform
+import com.sautidesk.designsystem.callStatus
 import com.sautidesk.designsystem.dayAndTime
 import com.sautidesk.designsystem.duration
-import com.sautidesk.designsystem.label
 import com.sautidesk.designsystem.languageName
 import com.sautidesk.network.ApiException
 import com.sautidesk.network.Call
@@ -51,21 +52,14 @@ import com.sautidesk.network.firstPages
 import com.sautidesk.network.plus
 import java.time.ZoneId
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-private val FINISHED = mapOf(
-    "completed" to "Completed",
-    "missed" to "Missed",
-    "escalated" to "Needs a person",
-    "failed" to "Dropped",
-)
-
-internal fun statusName(status: String) = FINISHED[status] ?: label(status)
 
 data class CallsState(
     val query: String = "",
@@ -100,9 +94,12 @@ class CallsViewModel(private val api: SautiDeskApi) : ViewModel() {
         run {
             _state.update { it.copy(refreshing = !quiet || it.history == null, error = null) }
             delay(wait)
-            val zone = _state.value.zone ?: ZoneId.of(api.business().timezone)
-            val live = api.withConversations(api.calls(statuses = listOf("in_progress")).items)
-            val history = firstPages(pages, ::fetch)
+            val (zone, live, history) = coroutineScope {
+                val zone = async { _state.value.zone ?: ZoneId.of(api.business().timezone) }
+                val live = async { api.withConversations(api.calls(statuses = listOf("in_progress")).items) }
+                val history = async { firstPages(pages, ::fetch) }
+                Triple(zone.await(), live.await(), history.await())
+            }
             _state.update { state ->
                 val fresh = live.map { call -> call.withNewerLinesOf(state.live.find { it.id == call.id }) }
                 state.copy(live = fresh, history = history, zone = zone)
@@ -145,7 +142,7 @@ class CallsViewModel(private val api: SautiDeskApi) : ViewModel() {
     }
 
     private suspend fun fetch(page: Int) = with(_state.value) {
-        api.calls(page, query, status?.let(::listOf) ?: FINISHED.keys.toList())
+        api.calls(page, query, status?.let(::listOf) ?: FINISHED_CALLS.keys.toList())
     }
 
     private fun run(work: suspend () -> Unit) {
@@ -194,7 +191,7 @@ fun CallsScreen(api: SautiDeskApi, onOpen: (id: String) -> Unit) {
         item { SautiTextField(state.query, model::search, "Search by name, number or summary", maxLength = 100) }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-                (mapOf<String?, String>(null to "All") + FINISHED).forEach { (status, name) ->
+                (mapOf<String?, String>(null to "All") + FINISHED_CALLS).forEach { (status, name) ->
                     FilterChip(state.status == status, { model.filter(status) }, { Text(name) })
                 }
             }
@@ -207,7 +204,7 @@ fun CallsScreen(api: SautiDeskApi, onOpen: (id: String) -> Unit) {
         items(history.items, { it.id }) { call ->
             RowCard(
                 call.callerName,
-                if (call.outcome == "booked") "Booked" else statusName(call.status),
+                if (call.outcome == "booked") "Booked" else callStatus(call.status),
                 active = call.outcome == "booked",
                 text = call.summary,
                 footer = listOfNotNull(dayAndTime(call.startedAt, zone), call.durationSeconds?.let { duration(it.toLong()) })

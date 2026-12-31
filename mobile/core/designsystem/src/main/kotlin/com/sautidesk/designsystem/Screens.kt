@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -113,6 +114,19 @@ fun Chips(content: @Composable () -> Unit) = FlowRow(horizontalArrangement = Arr
 fun Fact(name: String, value: String) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
     MutedText(name, Modifier.weight(0.35f))
     Text(value, Modifier.weight(0.65f), style = MaterialTheme.typography.bodyMedium)
+}
+
+/** Opens another app, such as the phone for "tel:". */
+@Composable
+fun LinkButton(text: String, uri: String) {
+    val links = LocalUriHandler.current
+    TextButton({
+        try {
+            links.openUri(uri)
+        } catch (_: IllegalArgumentException) {
+            // This device has no app for it.
+        }
+    }) { Text(text) }
 }
 
 /** Asks before something that cannot be undone. */
