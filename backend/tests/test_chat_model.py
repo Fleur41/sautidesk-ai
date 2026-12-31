@@ -5,6 +5,7 @@ import json
 import httpx
 import pytest
 
+from app.agents import chat_model
 from app.agents.chat_model import ChatModel
 from app.agents.tools import TOOL_DEFINITIONS, BookAppointment
 
@@ -98,6 +99,69 @@ async def test_failures_are_ones_the_call_recovers_from():
     ):
         with pytest.raises(ValueError):
             await ask(fake(broken)[0], hello)
+
+
+HELLO = [{"role": "user", "content": "Hi"}]
+GREETING = sse({"delta": {"content": "Hello."}, "finish_reason": "stop"})
+
+
+def flaky(monkeypatch, *answers: tuple[int, str] | Exception) -> tuple[ChatModel, list[str]]:
+    """A service that gives these answers in turn. Any request beyond them fails the test."""
+    monkeypatch.setattr(chat_model, "RETRY_DELAYS", (0, 0))
+    left, seen = list(answers), []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.append(request.content.decode())
+        result = left.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        return httpx.Response(result[0], text=result[1])
+
+    model = ChatModel()
+    model.client = httpx.AsyncClient(
+        base_url="http://model/v1/", transport=httpx.MockTransport(answer)
+    )
+    return model, seen
+
+
+@pytest.mark.parametrize("failure", [(503, "high demand"), httpx.ConnectError("refused")])
+async def test_brief_failure_is_retried(monkeypatch, failure):
+    model, seen = flaky(monkeypatch, failure, failure, (200, GREETING))
+    spoken, reply = await ask(model, HELLO)
+    assert spoken == ["Hello."] and reply.stop_reason == "end_turn"
+    assert len(seen) == 3 and len(set(seen)) == 1
+
+
+@pytest.mark.parametrize("failure", [(503, "high demand"), httpx.ConnectError("refused")])
+async def test_lasting_failure_gives_up(monkeypatch, failure):
+    model, seen = flaky(monkeypatch, failure, failure, failure)
+    with pytest.raises(httpx.HTTPError):
+        await ask(model, HELLO)
+    assert len(seen) == 3
+
+
+@pytest.mark.parametrize("status", [400, 401, 404, 429])
+async def test_failures_that_will_not_pass_are_not_retried(monkeypatch, status):
+    model, seen = flaky(monkeypatch, (status, "no"))
+    with pytest.raises(httpx.HTTPStatusError):
+        await ask(model, HELLO)
+    assert len(seen) == 1
+
+
+async def test_reply_that_breaks_off_is_not_retried(monkeypatch):
+    model, seen = flaky(monkeypatch, (200, sse({"delta": {"content": "Hel"}})))
+    with pytest.raises(ValueError):
+        await ask(model, HELLO)
+    assert len(seen) == 1
+
+
+async def test_summary_is_retried(monkeypatch):
+    text = json.dumps({"summary": "Booked.", "outcome": "booked"})
+    body = {"choices": [{"message": {"content": text}, "finish_reason": "stop"}]}
+    model, seen = flaky(monkeypatch, (503, "high demand"), (200, json.dumps(body)))
+    result = await model.summarize("caller: hello")
+    assert result is not None and result.summary == "Booked."
+    assert len(seen) == 2
 
 
 async def test_summary():

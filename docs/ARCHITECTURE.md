@@ -57,7 +57,8 @@ for that call.
 3. `POST /voice/session-ended` transfers to the team if the agent asked, or hangs up.
 4. A summary is written in the background. The apps get updates through `WS /api/v1/live`.
 
-If the model fails, the caller hears an apology. After two failures in a row the team is alerted.
+If the model service is briefly overloaded, the request is tried twice more within about a second.
+If it still fails, the caller hears an apology. After two failures in a row the team is alerted.
 
 ## Known limits
 

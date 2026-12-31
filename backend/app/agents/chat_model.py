@@ -4,6 +4,7 @@ The rest of the app keeps conversations as Anthropic-style content blocks. This 
 them on the way out and turns the reply back into the same shape.
 """
 
+import asyncio
 import json
 import logging
 import uuid
@@ -18,6 +19,11 @@ from app.agents.llm import SUMMARY_PROMPT, CallSummary
 from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
+
+# The service is overloaded or restarting, which often passes within a second. 429 is left out: a
+# used-up allowance does not come back that fast.
+BRIEF_FAILURES = {500, 502, 503, 504}
+RETRY_DELAYS = (0.3, 1.0)  # Seconds. Short, because a caller is waiting in silence.
 
 
 @dataclass
@@ -147,11 +153,11 @@ class ChatModel:
             "tools": to_chat_tools(tools),
             "stream": True,
         }
-        async with self.client.stream("POST", "chat/completions", json=body) as response:
-            if response.is_error:
-                await response.aread()
-            self._check(response)
+        response = await self._send(body, stream=True)
+        try:
             yield ChatStream(response)
+        finally:
+            await response.aclose()
 
     async def summarize(self, transcript: str) -> CallSummary | None:
         body = self.options | {
@@ -164,12 +170,40 @@ class ChatModel:
                 "json_schema": {"name": "summary", "schema": CallSummary.model_json_schema()},
             },
         }
-        response = await self.client.post("chat/completions", json=body, timeout=60)
-        self._check(response)
+        response = await self._send(body, timeout=60)
         choice = response.json()["choices"][0]
         if choice["finish_reason"] != "stop":
             return None
         return CallSummary.model_validate_json(choice["message"]["content"])
+
+    async def _send(self, body: dict, *, stream: bool = False, **options: Any) -> httpx.Response:
+        """Send a request, trying again after a brief failure.
+
+        Only the start of a reply is retried. Once text arrives the caller may have heard it, and
+        a second attempt would say it twice.
+        """
+        for delay in (*RETRY_DELAYS, None):
+            request = self.client.build_request("POST", "chat/completions", json=body, **options)
+            try:
+                response = await self.client.send(request, stream=stream)
+            except httpx.ConnectError as exc:
+                if delay is None:
+                    raise
+                problem = type(exc).__name__
+            else:
+                if not response.is_error:
+                    return response
+                try:
+                    await response.aread()
+                finally:
+                    await response.aclose()
+                if delay is None or response.status_code not in BRIEF_FAILURES:
+                    break
+                problem = str(response.status_code)
+            logger.warning("Model service failed (%s), trying again in %ss", problem, delay)
+            await asyncio.sleep(delay)
+        self._check(response)
+        return response
 
     @staticmethod
     def _check(response: httpx.Response) -> None:

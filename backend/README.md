@@ -92,7 +92,7 @@ python -m scripts.simulate_call --to +14155550100
 | 403 in the server log | `PUBLIC_BASE_URL` or `TWILIO_AUTH_TOKEN` does not match Twilio. |
 | The call drops as it connects | Read the Twilio Console error log. Try `KISWAHILI_ENABLED=false`. |
 | "Refused a relay connection" in the log | The WebSocket signature did not match. Check `PUBLIC_BASE_URL`. |
-| "I'm having trouble right now" | The model request failed. The server log has the error type. |
+| "I'm having trouble right now" | The model request failed, after two more tries if the service was overloaded. The server log has the error type. |
 
 ## Password reset
 
