@@ -1,3 +1,4 @@
+import json
 from functools import lru_cache
 from typing import Literal
 from urllib.parse import parse_qsl, urlencode, urlsplit
@@ -38,6 +39,9 @@ class Settings(BaseSettings):
     # Setting this turns on Firebase ID tokens alongside local email/password sign-in.
     firebase_project_id: str = ""
     local_auth_enabled: bool = True
+
+    # Turns on push notifications: the text of the service account's key file from Firebase.
+    firebase_service_account: SecretStr = SecretStr("")
 
     # Both are needed to email password reset links. The sender must be verified at Brevo.
     brevo_api_key: SecretStr = SecretStr("")
@@ -128,6 +132,16 @@ class Settings(BaseSettings):
     @property
     def can_send_email(self) -> bool:
         return bool(self.brevo_api_key.get_secret_value() and self.email_from)
+
+    @property
+    def service_account(self) -> dict | None:
+        """The key that lets the server send push notifications, if it is set and complete."""
+        try:
+            account = json.loads(self.firebase_service_account.get_secret_value())
+        except ValueError:
+            return None
+        needed = ("project_id", "client_email", "private_key")
+        return account if isinstance(account, dict) and all(map(account.get, needed)) else None
 
     @property
     def dashboard_url(self) -> str:

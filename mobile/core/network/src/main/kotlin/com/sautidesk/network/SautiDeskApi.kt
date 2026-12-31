@@ -237,6 +237,11 @@ class SautiDeskApi(
     suspend fun changeAppointment(id: String, change: AppointmentChange): Appointment =
         json.decodeFromString(authorized("PATCH", "/appointments/$id", json.encodeToString(change)))
 
+    /** Sends push notifications to this phone until signing out. The id comes from Firebase. */
+    suspend fun registerDevice(installationId: String) {
+        authorized("PUT", "/devices", json.encodeToString(DeviceDetails(installationId)))
+    }
+
     /** The server ends the session on every device. This phone is signed out even if that fails. */
     suspend fun logout() {
         try {

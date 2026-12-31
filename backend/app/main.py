@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import uuid
 from contextlib import asynccontextmanager, suppress
 
 from fastapi import APIRouter, FastAPI
@@ -10,10 +11,12 @@ from app.agents.chat_model import ChatModel
 from app.agents.llm import ClaudeModel
 from app.api import voice
 from app.api.deps import DbSession
-from app.api.v1 import auth, business, calls, customers, live
+from app.api.v1 import auth, business, calls, customers, devices, live
 from app.api.website import Website
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
+from app.services.events import bus
+from app.services.push import push_to_team
 from app.workers.jobs import BackgroundTasks, run_forever
 
 logger = logging.getLogger(__name__)
@@ -26,8 +29,19 @@ async def lifespan(app: FastAPI):
     use_claude = get_settings().llm_provider == "anthropic"
     app.state.llm = ClaudeModel() if use_claude else ChatModel()
     app.state.background = BackgroundTasks()
+
+    def push(business_id: uuid.UUID, message: dict) -> None:
+        if message["type"] == "notification.created":
+            app.state.background.spawn(push_to_team(business_id, message["data"]))
+
+    if get_settings().service_account:
+        bus.listeners.append(push)
+    elif get_settings().firebase_service_account.get_secret_value():
+        logger.error("Push notifications are off: FIREBASE_SERVICE_ACCOUNT is not a key file.")
     jobs = asyncio.create_task(run_forever()) if get_settings().run_background_jobs else None
     yield
+    if push in bus.listeners:
+        bus.listeners.remove(push)
     if jobs:
         jobs.cancel()
         with suppress(asyncio.CancelledError):
@@ -55,7 +69,7 @@ def create_app() -> FastAPI:
     register_error_handlers(app)
 
     v1 = APIRouter(prefix="/api/v1")
-    for module in (auth, business, customers, calls, live):
+    for module in (auth, business, customers, calls, devices, live):
         v1.include_router(module.router)
     app.include_router(v1)
     app.include_router(voice.router)

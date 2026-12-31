@@ -12,7 +12,7 @@ React web ─────┘   WebSocket
 | --- | --- |
 | `backend/` | FastAPI service, migrations, tests |
 | `frontend/` | React web dashboard (all pages built) |
-| `mobile/` | Native Android app (push notifications are still to come) |
+| `mobile/` | Native Android app |
 | `images/` | Design reference |
 
 ## Decisions
@@ -60,6 +60,16 @@ for that call.
 If the model service is briefly overloaded, the request is tried twice more within about a second.
 If it still fails, the caller hears an apology. After two failures in a row the team is alerted.
 
+## Push notifications
+
+1. After sign-in, the Android app registers with Firebase and sends its installation ID to
+   `PUT /api/v1/devices`.
+2. When a notification is saved, `app/services/push.py` sends it to every phone of that business.
+3. The app shows it, and a tap opens the call or the booking.
+
+Signing out removes the phone. Google also tells the server when the app was uninstalled, and the phone
+is then forgotten.
+
 ## Known limits
 
 - One backend process. More need shared pub/sub and rate limits, for example Redis.
@@ -67,7 +77,8 @@ If it still fails, the caller hears an apology. After two failures in a row the 
 - Opening hours cannot cross midnight.
 - Callers are recognised by phone number, which can be spoofed. The agent can move or cancel that
   number's bookings, so do not store sensitive data in appointment names.
-- Push notifications start with the Android app. Until then they are stored and sent live.
+- Push notifications go through Google and contain the caller's name or number. A locked phone shows
+  only the title. If Google stays unavailable for a few seconds, that notification is not sent again.
 - Transcripts are kept until the owner deletes the call, or for `TRANSCRIPT_RETENTION_DAYS`. The
   default keeps them, so set a period before real customers use it.
 
@@ -95,6 +106,7 @@ agent's voice to say.
 | Customers (web) | `/customers`, `/calls?customer_id=`, `/appointments?customer_id=` |
 | Analytics (web) | `/analytics?days=` |
 | Notifications | `/notifications`; alert choices are on `/business` |
+| Push notifications (Android) | `/devices` |
 | Settings | `/agent`, `/business`, `/business/hours`, `/business/faqs`, `/services` |
 
 Android modules so far: `app`; `core` (designsystem, network); `feature` (auth, dashboard,
@@ -109,7 +121,7 @@ Features depend on core and never on each other.
 - [ ] Day 6: deploy the backend and database, point Twilio at it
 - [x] Day 7-9: Android foundation: modules, design system, sign-in, networking
 - [x] Day 10-13: Android features: dashboard, calls, bookings, customers, settings, offline cache
-- [ ] Day 14: push notifications and background sync
+- [x] Day 14: push notifications
 - [x] Day 15-17: React dashboard
 - [ ] Day 18: end-to-end checks on both apps, security review
 - [ ] Day 19: Android release build, licence, public README

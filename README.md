@@ -119,7 +119,7 @@ in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | --- | --- | --- |
 | [backend/](backend/README.md) | Phone agent, booking rules, API | Online; tested with simulated calls, not yet on a real phone line |
 | [frontend/](frontend/README.md) | Web dashboard | Online; all pages work |
-| [mobile/](mobile/README.md) | Native Android app | Home, calls, bookings and settings work; more is planned |
+| [mobile/](mobile/README.md) | Native Android app | Home, calls, bookings, customers, settings and notifications work |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Decisions and known limits | |
 | [docs/HANDOVER.md](docs/HANDOVER.md) | Put it online, step by step | Followed for the online version |
 

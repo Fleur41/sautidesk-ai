@@ -90,7 +90,7 @@ async def register_with_firebase(
 @router.post("/logout", status_code=204)
 async def logout(user: CurrentUser, session: DbSession):
     """Sign out everywhere. Firebase clients also call signOut() in the Firebase SDK."""
-    user.token_version += 1
+    await service.sign_out_everywhere(session, user)
     await session.commit()
 
 

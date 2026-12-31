@@ -11,6 +11,11 @@ import java.io.File
 import kotlin.concurrent.thread
 
 class SautiDeskApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        keepPushInStep(this)
+    }
+
     val api by lazy {
         // Private to the app and never backed up, like the session.
         val saved = SavedResponses(File(noBackupFilesDir, "saved"))

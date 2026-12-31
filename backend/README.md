@@ -105,6 +105,12 @@ python -m scripts.reset_link owner@example.com
 
 In development, links open the first address in `CORS_ORIGINS`.
 
+## Push notifications
+
+With `FIREBASE_SERVICE_ACCOUNT` set, missed calls, callers who need a person, bookings and reminders are
+also sent to the Android phones signed in to the business. The alert choices in Agent Settings apply
+here too. Step 9 of [docs/HANDOVER.md](../docs/HANDOVER.md) shows where the key comes from.
+
 ## Deploy
 
 [docs/HANDOVER.md](../docs/HANDOVER.md) puts everything online for free, step by step. For another

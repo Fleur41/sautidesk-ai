@@ -5,6 +5,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// From your Firebase project, see README.md. Without this file the app has no push notifications.
+if (file("google-services.json").exists()) apply(plugin = libs.plugins.google.services.get().pluginId)
+
 val debugApiUrl = providers.gradleProperty("sautidesk.debugApiUrl").get()
 val releaseApiUrl = providers.gradleProperty("sautidesk.releaseApiUrl").getOrElse("")
 
@@ -73,4 +76,5 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.navigation.compose)
     implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.firebase.messaging)
 }

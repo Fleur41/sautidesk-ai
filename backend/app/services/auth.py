@@ -4,7 +4,7 @@ from datetime import time, timedelta
 
 import httpx
 import jwt
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,7 +15,7 @@ from app.core.security import create_token, decode_token, hash_password, verify_
 from app.database.session import SessionFactory
 from app.integrations.email import send_email
 from app.integrations.firebase import verify_firebase_token
-from app.models import AgentConfig, Business, OperatingHours, User
+from app.models import AgentConfig, Business, Device, OperatingHours, User
 
 logger = logging.getLogger(__name__)
 
@@ -91,6 +91,12 @@ async def user_from_local_token(session: AsyncSession, token: str, kind: str = "
     return user
 
 
+async def sign_out_everywhere(session: AsyncSession, user: User) -> None:
+    """End every session and reset link, and stop push notifications. The caller commits."""
+    user.token_version += 1
+    await session.execute(delete(Device).where(Device.user_id == user.id))
+
+
 def reset_link(user: User) -> str:
     """A link that works once: using it changes the token version, which the link contains."""
     token = create_token("reset", user.id, timedelta(minutes=RESET_MINUTES), ver=user.token_version)
@@ -129,7 +135,7 @@ async def reset_password(session: AsyncSession, token: str, password: str) -> No
             "This link has expired or was already used. Ask for a new one.", code="invalid_link"
         ) from exc
     user.password_hash = hash_password(password)
-    user.token_version += 1  # Signs out every device, and ends every other link.
+    await sign_out_everywhere(session, user)
     await session.commit()
 
 

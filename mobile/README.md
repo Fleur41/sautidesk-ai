@@ -29,7 +29,11 @@ Without a connection, the app shows its last copy of the screens you have opened
 that says how old it is. Changes, searches and free booking times need a connection. The copies are kept
 in the app's private storage for at most 7 days, and signing out erases them.
 
-Still to come: push notifications. Until then the app gets live updates only while it is open.
+Missed calls, callers who need a person, bookings and reminders arrive as notifications, also when the
+app is closed. Tapping one opens the call or the booking. A locked phone hides the name and number. This
+needs `app/google-services.json` from your Firebase project, and the matching key on the server: see step
+9 of [docs/HANDOVER.md](../docs/HANDOVER.md). Without the file the app builds and works, but gets updates
+only while it is open.
 
 The look follows `images/SautiDesk_AI_Android_UI_Reference.pdf` in the colours and lettering of the web
 dashboard. Both fonts are bundled under the SIL Open Font License; the licences are in
@@ -54,7 +58,7 @@ The release APK is unsigned without a `keystore.properties` file. See step 8 of
 
 | Module | Contents |
 | --- | --- |
-| `app` | Start-up, the saved session, and how the screens connect |
+| `app` | Start-up, the saved session, notifications, and how the screens connect |
 | `core:designsystem` | Colours, fonts and shared components |
 | `core:network` | The API client, token refresh, live events and saved answers. Plain Kotlin, no Android |
 | `feature:auth` | Sign in and create an account |

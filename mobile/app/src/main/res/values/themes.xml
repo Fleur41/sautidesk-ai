@@ -3,4 +3,5 @@
         <item name="android:windowBackground">@color/midnight</item>
     </style>
     <color name="midnight">#051C21</color>
+    <color name="notification">#0B4A49</color>
 </resources>

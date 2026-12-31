@@ -8,6 +8,7 @@ pub/sub behind `EventBus` before scaling out.
 import asyncio
 import uuid
 from collections import defaultdict
+from collections.abc import Callable
 from contextlib import contextmanager
 
 from sqlalchemy import event
@@ -18,6 +19,8 @@ from sqlalchemy.orm import Session
 class EventBus:
     def __init__(self) -> None:
         self._subscribers: dict[uuid.UUID, set[asyncio.Queue]] = defaultdict(set)
+        # Called with every event of every business. They must not block.
+        self.listeners: list[Callable[[uuid.UUID, dict], None]] = []
 
     @contextmanager
     def subscribe(self, business_id: uuid.UUID):
@@ -35,6 +38,8 @@ class EventBus:
             if queue.full():  # A stalled client loses its oldest events, not everyone else's.
                 queue.get_nowait()
             queue.put_nowait(message)
+        for listener in self.listeners:
+            listener(business_id, message)
 
 
 bus = EventBus()

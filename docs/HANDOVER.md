@@ -15,6 +15,7 @@ Create every account below **in your own name**. Do not reuse the previous owner
 | [Google AI Studio](https://aistudio.google.com/apikey) | The language model | Free with daily limits |
 | [Render](https://render.com) | The server and web dashboard | Free, but it falls asleep; see below |
 | [Twilio](https://www.twilio.com) | The phone number and calls | Trial credit, then paid per month and per minute |
+| [Firebase](https://console.firebase.google.com) | Notifications on Android phones; optional | Free |
 | [Brevo](https://www.brevo.com) | Password reset emails; optional | Free up to 300 emails a day |
 
 Limits and prices change, so check them before you rely on them.
@@ -69,6 +70,7 @@ more reliable.
    | --- | --- |
    | `LLM_API_KEY` | The key from step 3 |
    | `DATABASE_URL` | The address from step 2. It contains `neon.tech`, never `localhost` |
+   | `FIREBASE_SERVICE_ACCOUNT` | Leave empty for now; see step 9 |
    | `BREVO_API_KEY`, `EMAIL_FROM` | The key and the confirmed address from step 5, or leave empty |
    | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | From step 4, or leave empty |
    | `TWILIO_PHONE_NUMBER` | Your number with its `+` code, or leave empty |
@@ -134,6 +136,21 @@ If a call fails, see the table in [backend/README.md](../backend/README.md#conne
 
 **Back up the key and its password somewhere safe.** Without them you cannot update an installed app.
 
+## 9. Turn on push notifications
+
+You can skip this. Without it, the app gets updates only while it is open.
+
+1. In the Firebase console, create a project. Google Analytics is not needed.
+2. Add an Android app with the package name `com.sautidesk.app`. Download `google-services.json` into
+   `mobile/app/` and build the app again. Git leaves this file out, so keep a copy.
+3. Under **Project settings > Service accounts**, press **Generate new private key**. This file lets
+   anyone send notifications as you: never share it or put it in the repository.
+4. In Render, under **Environment**, paste the whole text of that file as `FIREBASE_SERVICE_ACCOUNT` and
+   save. Then delete the file from your computer.
+5. Sign in on the phone and allow notifications.
+
+Both files must come from the same Firebase project.
+
 ## If someone forgets their password
 
 With step 5 done, they choose **Forgot your password?** on the sign-in page of the website or the app.
@@ -160,7 +177,7 @@ Changing a password signs out every device.
 - It has not been tried on a real phone line, only with simulated calls. Speech quality, reply speed and
   the Kiswahili voice are untested.
 - Password emails have not been tried with a real Brevo account.
-- The Android app has no push notifications. Offline, it can only show what was opened before.
+- Offline, the Android app can only show what was opened before.
 - Only one copy of the server may run, because live updates are kept in its memory.
 
 ## For the previous owner

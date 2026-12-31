@@ -13,6 +13,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,9 +52,12 @@ private enum class Tab(val label: String, @param:DrawableRes val icon: Int) {
 /** The customer is left out when they are chosen in the form. */
 private const val NEW_BOOKING = "new-booking?customer={customer}"
 
-/** Everything behind the sign-in. This is the only place that knows how screens connect. */
+/**
+ * Everything behind the sign-in. This is the only place that knows how screens connect.
+ * [asked] is the screen to open first, from a notification.
+ */
 @Composable
-fun MainScreen(api: SautiDeskApi) {
+fun MainScreen(api: SautiDeskApi, asked: String?, onAskedShown: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
@@ -110,6 +114,14 @@ fun MainScreen(api: SautiDeskApi) {
                     nav.navigate("customer/$id") { popUpTo("new-customer") { inclusive = true } }
                 }
             }
+        }
+    }
+
+    AskForNotifications()
+    LaunchedEffect(asked) {
+        if (asked != null) {
+            nav.navigate(asked) // Not open(): another call may be showing, and would stay.
+            onAskedShown()
         }
     }
 }

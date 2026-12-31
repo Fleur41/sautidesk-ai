@@ -31,6 +31,7 @@ os.environ.update(
     TWILIO_VALIDATE_SIGNATURES="true",
     ANTHROPIC_API_KEY="test-key-never-used",
     FIREBASE_PROJECT_ID="",
+    FIREBASE_SERVICE_ACCOUNT="",
     KISWAHILI_ENABLED="true",
     RUN_BACKGROUND_JOBS="false",
     BREVO_API_KEY="",

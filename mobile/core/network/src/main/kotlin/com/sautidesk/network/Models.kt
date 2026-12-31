@@ -261,6 +261,9 @@ internal data class FaqDetails(val question: String, val answer: String)
 internal data class Week(val hours: List<OpeningHours>)
 
 @Serializable
+internal data class DeviceDetails(@SerialName("installation_id") val installationId: String)
+
+@Serializable
 internal data class SayRequest(val text: String)
 
 @Serializable

@@ -65,7 +65,7 @@ class SautiDeskApiTest {
                     body = request.body?.utf8()
                     MockResponse(code = 422, body = REFUSED)
                 }
-                "/api/v1/customers", "/api/v1/customers/p1" -> {
+                "/api/v1/customers", "/api/v1/customers/p1", "/api/v1/devices" -> {
                     sent = "${request.method} ${request.url.encodedPath.removePrefix("/api/v1")}"
                     body = request.body?.utf8()
                     MockResponse(body = CUSTOMER)
@@ -173,6 +173,12 @@ class SautiDeskApiTest {
         val api = api(MemoryStore(Tokens("fresh", "r1")))
         val listed = listOf("c1", "c2").map { Call(it, "+1", "in_progress", startedAt = Instant.EPOCH) }
         assertEquals(listOf("c1", "c2"), api.withConversations(listed).map { it.id })
+    }
+
+    @Test fun `registers the phone for notifications`() = runBlocking {
+        api(MemoryStore(Tokens("fresh", "r"))).registerDevice("abc")
+        assertEquals("PUT /devices", sent)
+        assertEquals("""{"installation_id":"abc"}""", body)
     }
 
     @Test fun `saving a customer adds or changes them and clears an emptied field`() = runBlocking {
