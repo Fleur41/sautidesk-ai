@@ -13,6 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -26,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.heading
@@ -44,6 +47,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sautidesk.designsystem.Brand
 import com.sautidesk.designsystem.MutedText
 import com.sautidesk.designsystem.PrimaryButton
+import com.sautidesk.designsystem.R
 import com.sautidesk.designsystem.Waveform
 import com.sautidesk.network.ApiException
 import com.sautidesk.network.SautiDeskApi
@@ -161,7 +165,12 @@ fun AuthScreen(api: SautiDeskApi) {
                 hidden = !visible,
                 onDone = submit,
                 trailing = {
-                    TextButton({ visible = !visible }) { Text(if (visible) "Hide" else "Show") }
+                    IconButton({ visible = !visible }) {
+                        Icon(
+                            painterResource(if (visible) R.drawable.ic_eye_open else R.drawable.ic_eye_closed),
+                            if (visible) "Hide password" else "Show password",
+                        )
+                    }
                 },
             )
             state.error?.let {
