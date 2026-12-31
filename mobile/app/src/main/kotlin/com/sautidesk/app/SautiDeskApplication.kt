@@ -4,11 +4,19 @@ import android.app.Application
 import android.content.Context
 import androidx.core.content.edit
 import com.sautidesk.network.SautiDeskApi
+import com.sautidesk.network.SavedResponses
 import com.sautidesk.network.SessionStore
 import com.sautidesk.network.Tokens
+import java.io.File
+import kotlin.concurrent.thread
 
 class SautiDeskApplication : Application() {
-    val api by lazy { SautiDeskApi(BuildConfig.API_URL, PreferencesSessionStore(this)) }
+    val api by lazy {
+        // Private to the app and never backed up, like the session.
+        val saved = SavedResponses(File(noBackupFilesDir, "saved"))
+        thread { saved.prune() }
+        SautiDeskApi(BuildConfig.API_URL, PreferencesSessionStore(this), saved = saved)
+    }
 }
 
 /** Kept in the app's private storage, which other apps cannot read, and left out of backups. */

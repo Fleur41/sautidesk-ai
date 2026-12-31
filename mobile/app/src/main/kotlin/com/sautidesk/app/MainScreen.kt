@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -34,6 +35,7 @@ import com.sautidesk.customers.CustomerFormScreen
 import com.sautidesk.customers.CustomerScreen
 import com.sautidesk.customers.CustomersScreen
 import com.sautidesk.dashboard.DashboardScreen
+import com.sautidesk.designsystem.OfflineBanner
 import com.sautidesk.designsystem.R
 import com.sautidesk.designsystem.SautiColors
 import com.sautidesk.network.SautiDeskApi
@@ -55,6 +57,7 @@ fun MainScreen(api: SautiDeskApi) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
+    val savedAt by api.savedAt.collectAsStateWithLifecycle()
     val back: () -> Unit = { if (nav.previousBackStackEntry != null) nav.popBackStack() }
     val openCall = { id: String -> nav.open("call/$id") }
     val openBooking = { id: String -> nav.open("booking/$id") }
@@ -62,6 +65,7 @@ fun MainScreen(api: SautiDeskApi) {
 
     Scaffold(
         containerColor = SautiColors.Midnight,
+        topBar = { savedAt?.let { OfflineBanner(it) } },
         bottomBar = { if (Tab.entries.any { it.name == route }) BottomBar(nav, route) },
     ) { inner ->
         NavHost(nav, Tab.Home.name, Modifier.padding(inner).consumeWindowInsets(inner)) {

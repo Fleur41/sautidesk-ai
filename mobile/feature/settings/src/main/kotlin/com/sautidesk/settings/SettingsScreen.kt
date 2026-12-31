@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sautidesk.designsystem.BackHeader
+import com.sautidesk.designsystem.CollectWhileVisible
 import com.sautidesk.designsystem.ErrorCard
 import com.sautidesk.designsystem.ErrorText
 import com.sautidesk.designsystem.HeroCard
@@ -43,6 +44,7 @@ import com.sautidesk.network.AgentChange
 import com.sautidesk.network.ApiException
 import com.sautidesk.network.Business
 import com.sautidesk.network.Faq
+import com.sautidesk.network.LiveEvent
 import com.sautidesk.network.OpeningHours
 import com.sautidesk.network.SautiDeskApi
 import com.sautidesk.network.Service
@@ -171,6 +173,7 @@ fun SettingsScreen(api: SautiDeskApi) {
         model.load(quiet = true)
         onPauseOrDispose {}
     }
+    CollectWhileVisible(api.events) { if (it == LiveEvent.Connected) model.load(quiet = true) }
     BackHandler(section != null, close)
 
     val settings = state.settings

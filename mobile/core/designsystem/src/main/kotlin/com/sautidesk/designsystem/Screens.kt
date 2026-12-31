@@ -1,5 +1,6 @@
 package com.sautidesk.designsystem
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -36,10 +38,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
 /** The frame every screen shares: pull to refresh, and a readable width on tablets. */
@@ -63,6 +67,21 @@ fun ScreenList(
         }
     }
 }
+
+/** Says that the screens show a saved copy, and how old it is. */
+@Composable
+fun OfflineBanner(savedAt: Instant) = Text(
+    "Offline · showing a copy saved ${timeAgo(savedAt, Instant.now())}",
+    Modifier
+        .fillMaxWidth()
+        .background(SautiColors.CardRaised)
+        .statusBarsPadding()
+        .padding(horizontal = 20.dp, vertical = 8.dp)
+        .semantics { liveRegion = LiveRegionMode.Polite },
+    color = SautiColors.Amber,
+    textAlign = TextAlign.Center,
+    style = MaterialTheme.typography.labelLarge,
+)
 
 @Composable
 fun BackHeader(title: String, onBack: () -> Unit) {

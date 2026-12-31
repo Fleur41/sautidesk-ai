@@ -160,7 +160,7 @@ Changing a password signs out every device.
 - It has not been tried on a real phone line, only with simulated calls. Speech quality, reply speed and
   the Kiswahili voice are untested.
 - Password emails have not been tried with a real Brevo account.
-- The Android app has no push notifications and does not work offline.
+- The Android app has no push notifications. Offline, it can only show what was opened before.
 - Only one copy of the server may run, because live updates are kept in its memory.
 
 ## For the previous owner

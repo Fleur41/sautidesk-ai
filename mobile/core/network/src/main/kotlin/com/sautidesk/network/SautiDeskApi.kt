@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -61,6 +62,7 @@ class SautiDeskApi(
     private val store: SessionStore,
     private val client: OkHttpClient =
         OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build(),
+    private val saved: SavedResponses? = null,
 ) {
     private val root = baseUrl.trimEnd('/') + "/api/v1"
     private val json = Json { ignoreUnknownKeys = true }
@@ -81,6 +83,11 @@ class SautiDeskApi(
     /** Turns false when the user signs out or the server no longer accepts the session. */
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
 
+    private val _savedAt = MutableStateFlow<Instant?>(null)
+
+    /** While the server cannot be reached: when the copy on the screen was saved. Otherwise null. */
+    val savedAt: StateFlow<Instant?> = _savedAt.asStateFlow()
+
     suspend fun login(email: String, password: String) =
         signIn("/auth/login", json.encodeToString(LoginRequest(email, password)))
 
@@ -92,9 +99,9 @@ class SautiDeskApi(
         send("POST", "/auth/password/forgot", json.encodeToString(ForgotPasswordRequest(email)))
     }
 
-    suspend fun me(): User = json.decodeFromString(authorized("GET", "/auth/me"))
+    suspend fun me(): User = get("/auth/me")
 
-    suspend fun dashboard(): Dashboard = json.decodeFromString(authorized("GET", "/dashboard"))
+    suspend fun dashboard(): Dashboard = get("/dashboard") { it.copy(liveCalls = emptyList()) }
 
     suspend fun business(): Business = get("/business")
 
@@ -111,9 +118,9 @@ class SautiDeskApi(
         "status" to statuses,
         "customer_id" to customerId,
         "page_size" to pageSize,
-    )
+    ) { copy -> copy.copy(items = copy.items.filterNot(Call::isLive)) }
 
-    suspend fun call(id: String): Call = get("/calls/$id")
+    suspend fun call(id: String): Call = get("/calls/$id") { copy -> copy.takeUnless(Call::isLive) }
 
     /** Lists leave the conversations out; this adds them. */
     suspend fun withConversations(calls: List<Call>): List<Call> = coroutineScope {
@@ -128,7 +135,10 @@ class SautiDeskApi(
         authorized("POST", "/calls/$id/say", json.encodeToString(SayRequest(text)))
     }
 
-    suspend fun deleteCall(id: String) { authorized("DELETE", "/calls/$id") }
+    suspend fun deleteCall(id: String) {
+        authorized("DELETE", "/calls/$id")
+        saved?.clear() // Its transcript and summary can be in several answers.
+    }
 
     suspend fun changeBusiness(change: BusinessChange): Business =
         json.decodeFromString(authorized("PATCH", "/business", json.encodeToString(change)))
@@ -216,10 +226,10 @@ class SautiDeskApi(
 
     suspend fun appointment(id: String): Appointment = get("/appointments/$id")
 
-    /** Free start times. Give [moving] when changing a booking, so its own time counts as free. */
+    /** Free start times, never from a saved copy: they may be taken by now. Give [moving] when changing a booking, so its own time counts as free. */
     suspend fun freeTimes(serviceId: String, day: LocalDate, moving: String? = null): List<Instant> = get<Slots>(
         "/appointments/availability", "service_id" to serviceId, "day" to day, "appointment_id" to moving,
-    ).slots
+    ) { null }.slots
 
     suspend fun book(new: NewAppointment): Appointment =
         json.decodeFromString(authorized("POST", "/appointments", json.encodeToString(new)))
@@ -243,16 +253,48 @@ class SautiDeskApi(
     private fun setSession(response: TokenResponse?) {
         tokens = response?.let { Tokens(it.accessToken, it.refreshToken) }
         store.save(tokens)
+        if (tokens == null) {
+            saved?.clear()
+            _savedAt.value = null
+        }
         _signedIn.value = tokens != null
     }
 
-    /** Leaves out parameters that are null or empty, and repeats the name for each item of a list. */
-    private suspend inline fun <reified T> get(path: String, vararg parameters: Pair<String, Any?>): T {
+    /**
+     * Leaves out parameters that are null or empty, and repeats the name for each item of a list.
+     * Without an answer it returns the last one, after [fromCopy] took out what is only true at the
+     * time. Null means that a copy is of no use.
+     */
+    private suspend inline fun <reified T> get(
+        path: String,
+        vararg parameters: Pair<String, Any?>,
+        fromCopy: (T) -> T? = { it },
+    ): T {
         val query = parameters
             .flatMap { (name, value) -> (value as? List<*> ?: listOf(value)).map { name to it?.toString() } }
             .filterNot { (_, value) -> value.isNullOrEmpty() }
             .joinToString("&") { (name, value) -> "$name=${URLEncoder.encode(value, "UTF-8")}" }
-        return json.decodeFromString(authorized("GET", if (query.isEmpty()) path else "$path?$query"))
+        val key = path + parameters.filterNot { (name, _) -> name in MOMENTS }
+        val round = saved?.round ?: 0
+        val text = try {
+            authorized("GET", if (query.isEmpty()) path else "$path?$query")
+        } catch (error: ApiException) {
+            if (error.status !in UNREACHABLE) throw error
+            val copy = withContext(Dispatchers.IO) { saved?.read(key) } ?: throw error
+            val value = try {
+                fromCopy(json.decodeFromString<T>(copy.text))
+            } catch (_: SerializationException) {
+                null // Saved by an older version of the app.
+            } ?: throw error
+            _savedAt.value = copy.at
+            return value
+        }
+        _savedAt.value = null
+        // Searches are left out: there would be one for every letter typed.
+        if (parameters.none { (name, value) -> name == "q" && value != "" }) {
+            withContext(Dispatchers.IO) { saved?.write(key, text, round) }
+        }
+        return json.decodeFromString(text)
     }
 
     private suspend fun authorized(method: String, path: String, body: String? = null): String {
@@ -367,7 +409,7 @@ class SautiDeskApi(
         return when (event["type"]?.jsonPrimitive?.content) {
             "ready" -> LiveEvent.Connected
             "call.updated" -> LiveEvent.CallChanged(field("id"))
-            "call.deleted" -> LiveEvent.CallDeleted(field("id"))
+            "call.deleted" -> LiveEvent.CallDeleted(field("id")).also { saved?.clear() }
             "call.message" -> LiveEvent.Message(field("call_id"), json.decodeFromJsonElement(data!!))
             "appointment.updated" -> LiveEvent.AppointmentChanged
             else -> null
@@ -376,5 +418,11 @@ class SautiDeskApi(
 
     private fun signedOut() = ApiException(401, "signed_out", "Please sign in again.")
 }
+
+/** No answer at all, or one from the host while the server is down or starting. */
+private val UNREACHABLE = setOf(0, 502, 503, 504)
+
+/** These change with the clock, and the answer is still "the upcoming ones". */
+private val MOMENTS = setOf("starts_from", "starts_before")
 
 private const val UNAUTHORIZED = 4401 // The close code for an expired token.

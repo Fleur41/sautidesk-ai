@@ -1,5 +1,6 @@
 package com.sautidesk.designsystem
 
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -25,6 +26,16 @@ fun dayName(day: LocalDate, today: LocalDate): String = when (day) {
     today.minusDays(1) -> "Yesterday · "
     else -> ""
 } + fullDay.format(day)
+
+fun timeAgo(time: Instant, now: Instant): String {
+    val minutes = Duration.between(time, now).toMinutes()
+    return when {
+        minutes < 1 -> "just now"
+        minutes < 60 -> "$minutes min ago"
+        minutes < 48 * 60 -> "${minutes / 60} h ago"
+        else -> "${minutes / (24 * 60)} days ago"
+    }
+}
 
 /** 137 becomes "02:17". */
 fun duration(seconds: Long): String {

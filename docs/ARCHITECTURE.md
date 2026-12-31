@@ -12,7 +12,7 @@ React web ─────┘   WebSocket
 | --- | --- |
 | `backend/` | FastAPI service, migrations, tests |
 | `frontend/` | React web dashboard (all pages built) |
-| `mobile/` | Native Android app (push notifications and offline use are still to come) |
+| `mobile/` | Native Android app (push notifications are still to come) |
 | `images/` | Design reference |
 
 ## Decisions
@@ -98,7 +98,8 @@ agent's voice to say.
 | Settings | `/agent`, `/business`, `/business/hours`, `/business/faqs`, `/services` |
 
 Android modules so far: `app`; `core` (designsystem, network); `feature` (auth, dashboard,
-calls, bookings, customers, settings). An offline database gets its own module when it is built.
+calls, bookings, customers, settings). For offline use, `core:network` keeps
+the server's last answers (`SavedResponses`) and returns them when it cannot be reached. It is read-only.
 Features depend on core and never on each other.
 
 ## 20-day checklist
@@ -107,7 +108,7 @@ Features depend on core and never on each other.
 - [ ] Day 5: first real phone call in English, then Kiswahili; measure reply speed
 - [ ] Day 6: deploy the backend and database, point Twilio at it
 - [x] Day 7-9: Android foundation: modules, design system, sign-in, networking
-- [ ] Day 10-13: Android features: dashboard, calls, bookings, customers, settings, offline cache
+- [x] Day 10-13: Android features: dashboard, calls, bookings, customers, settings, offline cache
 - [ ] Day 14: push notifications and background sync
 - [x] Day 15-17: React dashboard
 - [ ] Day 18: end-to-end checks on both apps, security review

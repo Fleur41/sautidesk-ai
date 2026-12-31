@@ -1,6 +1,8 @@
 package com.sautidesk.network
 
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.async
@@ -21,7 +23,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 private const val USER = """{"id":"1","email":"a@b.c","full_name":"Sam Owner","role":"owner","new":1}"""
 
@@ -34,14 +38,18 @@ class SautiDeskApiTest {
     private val server = MockWebServer()
     @Volatile private var refreshes = 0
     @Volatile private var refreshStatus = 200
+    @Volatile private var down = false
     @Volatile private var query: String? = null
+    @get:Rule val folder = TemporaryFolder()
     @Volatile private var body: String? = null
     @Volatile private var sent: String? = null
     private val together = CountDownLatch(2)
 
     @Before fun start() {
         server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse = when (request.url.encodedPath) {
+            override fun dispatch(request: RecordedRequest): MockResponse = if (down) error(503, "Down") else answer(request)
+
+            private fun answer(request: RecordedRequest): MockResponse = when (request.url.encodedPath) {
                 "/api/v1/auth/login" -> tokens("fresh")
                 "/api/v1/auth/refresh" -> {
                     refreshes++
@@ -71,6 +79,9 @@ class SautiDeskApiTest {
                         error(504, "One at a time")
                     }
                 }
+                "/api/v1/calls/c9" -> MockResponse(code = 204)
+                "/api/v1/appointments/availability" -> MockResponse(body = """{"slots":["2027-01-04T10:00:00+03:00"]}""")
+                "/api/v1/appointments" -> MockResponse(body = """{"items":[],"total":0,"page":1,"page_size":20}""")
                 "/api/v1/agent" -> {
                     body = request.body?.utf8()
                     MockResponse(body = AGENT)
@@ -173,6 +184,72 @@ class SautiDeskApiTest {
         assertEquals(3, saved.totalCalls)
         api.saveCustomer(saved.id, details)
         assertEquals("PATCH /customers/p1", sent)
+    }
+
+    private fun offlineApi() = SautiDeskApi(
+        server.url("/").toString(), MemoryStore(Tokens("fresh", "r1")), saved = SavedResponses(folder.root),
+    )
+
+    @Test fun `without a connection the last answer is shown and marked`() = runBlocking {
+        val api = offlineApi()
+        api.calls(statuses = listOf("missed"))
+        api.calls(query = "amina")
+        api.me()
+        assertNull(api.savedAt.value)
+        down = true
+        assertEquals("Sam Owner", api.me().fullName)
+        assertTrue(api.savedAt.value != null)
+        assertEquals(503, failure { api.calls(query = "amina") }.status)
+        assertEquals(503, failure { api.calls(statuses = listOf("failed")) }.status)
+        down = false
+        api.me()
+        assertNull(api.savedAt.value)
+        server.close()
+        assertEquals("Sam Owner", api.me().fullName)
+    }
+
+    @Test fun `a saved copy never shows a call as live or a time as free`() = runBlocking {
+        val api = offlineApi()
+        val day = LocalDate.of(2027, 1, 4)
+        assertEquals(1, api.calls().items.size)
+        assertEquals(1, api.freeTimes("s1", day).size)
+        together.countDown()
+        api.call("c1")
+        api.appointments(from = Instant.EPOCH)
+        down = true
+        assertEquals(emptyList<Call>(), api.calls().items)
+        assertEquals(503, failure { api.call("c1") }.status)
+        assertEquals(503, failure { api.freeTimes("s1", day) }.status)
+        // "From now on" is the same question a moment later.
+        assertEquals(0, api.appointments(from = Instant.now()).total)
+    }
+
+    @Test fun `signing out and deleting a call erase the saved answers`() = runBlocking {
+        val api = offlineApi()
+        api.me()
+        assertEquals(1, folder.root.list()!!.size)
+        api.deleteCall("c9")
+        assertEquals(0, folder.root.list()!!.size)
+        api.me()
+        api.logout()
+        assertEquals(0, folder.root.list()!!.size)
+    }
+
+    @Test fun `saved answers are limited, expire, and do not return after being erased`() {
+        val saved = SavedResponses(folder.root, limit = 2)
+        listOf("a", "b", "c").forEachIndexed { index, key ->
+            saved.write(key, key, saved.round)
+            folder.root.listFiles()!!.maxBy { it.lastModified() }.setLastModified(System.currentTimeMillis() - 60_000 + index * 1_000)
+        }
+        assertEquals(listOf(null, "b", "c"), listOf("a", "b", "c").map { saved.read(it)?.text })
+        folder.root.listFiles()!!.forEach { it.setLastModified(System.currentTimeMillis() - Duration.ofDays(8).toMillis()) }
+        assertNull(saved.read("c"))
+        saved.prune()
+        assertEquals(0, folder.root.list()!!.size)
+        val before = saved.round
+        saved.clear()
+        saved.write("late", "late", before)
+        assertNull(saved.read("late"))
     }
 
     @Test fun `a reset link can be asked for without signing in`() = runBlocking {
