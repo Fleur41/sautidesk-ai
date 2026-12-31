@@ -8,13 +8,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,8 +25,11 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sautidesk.designsystem.Avatar
+import com.sautidesk.designsystem.Badge
 import com.sautidesk.designsystem.CollectWhileVisible
 import com.sautidesk.designsystem.ErrorCard
+import com.sautidesk.designsystem.HeroCard
 import com.sautidesk.designsystem.MutedText
 import com.sautidesk.designsystem.R
 import com.sautidesk.designsystem.RowCard
@@ -144,13 +144,12 @@ fun DashboardScreen(
 
 private fun LazyListScope.overview(data: Dashboard, onOpenCall: (String) -> Unit) {
     item {
-        SautiCard(Modifier.fillMaxWidth(), SautiColors.TealDeep) {
-            Text("AI RECEPTIONIST", style = MaterialTheme.typography.labelMedium)
-            Text(
-                if (data.agentOnline) "${data.agentName} is answering your calls." else "${data.agentName} is not answering calls.",
-                style = MaterialTheme.typography.titleLarge,
-            )
-            StatusPill(if (data.agentOnline) "Agent online" else "Agent offline", data.agentOnline)
+        HeroCard(
+            "AI RECEPTIONIST",
+            if (data.agentOnline) "Your front desk is always switched on." else "${data.agentName} is not answering calls.",
+            moving = data.liveCalls.isNotEmpty(),
+        ) {
+            StatusPill(if (data.agentOnline) "●  Agent online" else "Agent offline", data.agentOnline)
         }
     }
     item { SectionTitle("Today at a glance") }
@@ -193,9 +192,7 @@ private fun MetricCard(label: String, metric: Metric, modifier: Modifier) = Saut
 @Composable
 private fun LiveCard(call: Call, onOpen: (String) -> Unit) = SautiCard(Modifier.fillMaxWidth(), onClick = { onOpen(call.id) }) {
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = MaterialTheme.shapes.small, color = SautiColors.TealDeep, contentColor = SautiColors.Teal) {
-            Icon(painterResource(R.drawable.ic_calls), null, Modifier.padding(10.dp).size(22.dp))
-        }
+        Avatar(call.customer?.name.orEmpty())
         Column(Modifier.weight(1f)) {
             Text(
                 call.customer?.name?.ifBlank { null } ?: "Incoming call",
@@ -205,7 +202,7 @@ private fun LiveCard(call: Call, onOpen: (String) -> Unit) = SautiCard(Modifier.
             )
             MutedText(call.fromNumber)
         }
-        StatusPill("LIVE", active = true)
+        Badge("LIVE", SautiColors.Lime)
     }
     call.messages.lastOrNull()?.let {
         Text(
@@ -222,7 +219,7 @@ private fun LiveCard(call: Call, onOpen: (String) -> Unit) = SautiCard(Modifier.
 private fun CallCard(call: Call, onOpen: (String) -> Unit) = RowCard(
     call.callerName,
     label(call.outcome ?: call.status),
-    active = false,
+    active = call.outcome == "booked",
     text = call.summary,
     footer = null,
 ) { onOpen(call.id) }

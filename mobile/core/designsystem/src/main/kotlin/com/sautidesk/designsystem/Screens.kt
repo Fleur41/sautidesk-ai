@@ -67,7 +67,7 @@ fun ScreenList(
 fun BackHeader(title: String, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), "Back") }
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
     }
 }
 
@@ -75,7 +75,7 @@ fun BackHeader(title: String, onBack: () -> Unit) {
 fun SectionTitle(text: String) = Text(
     text,
     Modifier.padding(top = 10.dp).semantics { heading() },
-    style = MaterialTheme.typography.titleMedium,
+    style = MaterialTheme.typography.titleLarge,
 )
 
 @Composable

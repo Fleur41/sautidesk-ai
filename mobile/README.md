@@ -26,6 +26,10 @@ Business details such as the name and timezone are changed in the web app.
 
 Still to come: push notifications and an offline copy of the data. Until then the app needs a connection, and it gets live updates only while it is open.
 
+The look follows `images/SautiDesk_AI_Android_UI_Reference.pdf` in the colours and lettering of the web
+dashboard. Both fonts are bundled under the SIL Open Font License; the licences are in
+`core/designsystem/src/main/assets/licenses`.
+
 Times are shown in the business's timezone, not the phone's.
 
 ## Test and build
@@ -46,7 +50,7 @@ The release APK is unsigned without a `keystore.properties` file. See step 8 of
 | Module | Contents |
 | --- | --- |
 | `app` | Start-up, the saved session, and how the screens connect |
-| `core:designsystem` | Colours, type and shared components |
+| `core:designsystem` | Colours, fonts and shared components |
 | `core:network` | The API client, token refresh and live events. Plain Kotlin, no Android |
 | `feature:auth` | Sign in and create an account |
 | `feature:dashboard` | Home |

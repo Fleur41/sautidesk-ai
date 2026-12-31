@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sautidesk.designsystem.Avatar
 import com.sautidesk.designsystem.CollectWhileVisible
 import com.sautidesk.designsystem.ErrorCard
 import com.sautidesk.designsystem.MutedText
@@ -137,7 +138,7 @@ fun BookingsScreen(api: SautiDeskApi, onOpen: (id: String) -> Unit, onCreate: ()
             item {
                 SautiCard(Modifier.fillMaxWidth()) {
                     Text("STILL TO COME THIS WEEK", color = SautiColors.Muted, style = MaterialTheme.typography.labelMedium)
-                    Text(if (count == 1) "1 appointment" else "$count appointments", style = MaterialTheme.typography.titleLarge)
+                    Text(if (count == 1) "1 appointment" else "$count appointments", style = MaterialTheme.typography.headlineSmall)
                 }
             }
         }
@@ -171,8 +172,9 @@ internal fun statusColor(status: String): Color = when (status) {
 @Composable
 private fun AppointmentCard(appointment: Appointment, zone: ZoneId, onOpen: () -> Unit) =
     SautiCard(Modifier.fillMaxWidth(), onClick = onOpen) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(appointment.customer.displayName)
+            Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
                 Text(
                     "${clockTime(appointment.startsAt, zone)} – ${clockTime(appointment.endsAt, zone)}",
                     color = statusColor(appointment.status),

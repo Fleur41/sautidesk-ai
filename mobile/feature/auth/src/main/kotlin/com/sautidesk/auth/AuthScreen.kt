@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -40,8 +41,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sautidesk.designsystem.Brand
+import com.sautidesk.designsystem.MutedText
 import com.sautidesk.designsystem.PrimaryButton
-import com.sautidesk.designsystem.ScreenHeader
+import com.sautidesk.designsystem.Waveform
 import com.sautidesk.network.ApiException
 import com.sautidesk.network.SautiDeskApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -130,11 +133,19 @@ fun AuthScreen(api: SautiDeskApi) {
             Modifier.widthIn(max = 480.dp).verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            ScreenHeader(
-                mode.title,
-                if (mode == Mode.Forgot) "We will email you a link to choose a new one." else "Your front desk, always switched on.",
-                Modifier.padding(top = 32.dp, bottom = 18.dp),
-            )
+            Brand(Modifier.padding(top = 24.dp))
+            if (mode == Mode.SignIn) {
+                Text(
+                    "More than answering calls. Getting things done.",
+                    Modifier.padding(top = 18.dp),
+                    style = MaterialTheme.typography.displaySmall,
+                )
+                Waveform()
+            }
+            Column(Modifier.padding(top = 14.dp, bottom = 4.dp), Arrangement.spacedBy(4.dp)) {
+                Text(mode.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+                MutedText(if (mode == Mode.Forgot) "We will email you a link to choose a new one." else "Your front desk, always switched on.")
+            }
             if (creating) {
                 Field(name, { name = it }, "Your name", ContentType.PersonFullName, capitals = true)
                 Field(business, { business = it }, "Business name", null, capitals = true)

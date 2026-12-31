@@ -1,6 +1,7 @@
 package com.sautidesk.calls
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sautidesk.designsystem.BackHeader
+import com.sautidesk.designsystem.Badge
 import com.sautidesk.designsystem.CollectWhileVisible
 import com.sautidesk.designsystem.ConfirmDialog
 import com.sautidesk.designsystem.ErrorCard
@@ -40,7 +42,6 @@ import com.sautidesk.designsystem.SautiTextField
 import com.sautidesk.designsystem.ScreenList
 import com.sautidesk.designsystem.SecondaryButton
 import com.sautidesk.designsystem.SectionTitle
-import com.sautidesk.designsystem.StatusPill
 import com.sautidesk.designsystem.Waveform
 import com.sautidesk.designsystem.clockTime
 import com.sautidesk.designsystem.dayAndTime
@@ -234,14 +235,17 @@ internal fun LiveBar(call: Call) = Surface(
         }
     }
     Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("●  LIVE CALL", Modifier.weight(1f), color = SautiColors.Teal, style = MaterialTheme.typography.labelMedium)
+        Text("●  LIVE CALL", Modifier.weight(1f), color = SautiColors.Lime, style = MaterialTheme.typography.labelMedium)
         Text(duration(seconds), style = MaterialTheme.typography.titleMedium)
     }
 }
 
 @Composable
 private fun Finished(call: Call, zone: ZoneId) = SautiCard(Modifier.fillMaxWidth()) {
-    StatusPill(statusName(call.status), active = call.outcome == "booked")
+    Badge(
+        if (call.outcome == "booked") "Booked" else statusName(call.status),
+        if (call.outcome == "booked") SautiColors.Teal else SautiColors.Muted,
+    )
     call.summary?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
     call.escalationReason?.let { Text(it, color = SautiColors.Amber) }
     Fact("Number", call.fromNumber)
@@ -252,15 +256,19 @@ private fun Finished(call: Call, zone: ZoneId) = SautiCard(Modifier.fillMaxWidth
     call.actions.forEach { Fact(label(it.tool), if (it.succeeded) "Done" else "Did not work") }
 }
 
+/** The caller on the left, our side on the right, as in a chat. */
 @Composable
 private fun Line(message: CallMessage, zone: ZoneId) {
     val (name, color) = speaker(message)
-    SautiCard(Modifier.fillMaxWidth()) {
-        Row {
-            Text(name, Modifier.weight(1f), color = color, style = MaterialTheme.typography.labelMedium)
-            Text(clockTime(message.createdAt, zone), color = SautiColors.Muted, style = MaterialTheme.typography.bodySmall)
+    val caller = message.role == "caller"
+    Box(Modifier.fillMaxWidth(), if (caller) Alignment.CenterStart else Alignment.CenterEnd) {
+        SautiCard(Modifier.fillMaxWidth(0.88f), if (caller) SautiColors.Card else SautiColors.TealDeep) {
+            Row {
+                Text(name, Modifier.weight(1f), color = color, style = MaterialTheme.typography.labelMedium)
+                Text(clockTime(message.createdAt, zone), color = SautiColors.Muted, style = MaterialTheme.typography.bodySmall)
+            }
+            Text(message.text, style = MaterialTheme.typography.bodyLarge)
+            if (message.interrupted) Text("Interrupted by the caller", color = SautiColors.Muted, style = MaterialTheme.typography.bodySmall)
         }
-        Text(message.text, style = MaterialTheme.typography.bodyLarge)
-        if (message.interrupted) Text("Interrupted by the caller", color = SautiColors.Muted, style = MaterialTheme.typography.bodySmall)
     }
 }

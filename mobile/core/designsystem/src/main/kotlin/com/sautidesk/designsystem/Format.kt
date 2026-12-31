@@ -34,3 +34,9 @@ fun duration(seconds: Long): String {
 }
 
 fun languageName(code: String) = if (code == "sw") "Kiswahili" else "English"
+
+/** "Grace Wanjiku" becomes "GW". A phone number has none. */
+fun initials(name: String): String {
+    val words = name.split(' ').filter { it.firstOrNull()?.isLetter() == true }
+    return listOfNotNull(words.firstOrNull(), words.drop(1).lastOrNull()).joinToString("") { it.take(1).uppercase() }
+}

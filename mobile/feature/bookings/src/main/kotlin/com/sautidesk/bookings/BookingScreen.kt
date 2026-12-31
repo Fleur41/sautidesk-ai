@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sautidesk.designsystem.BackHeader
+import com.sautidesk.designsystem.Badge
 import com.sautidesk.designsystem.CollectWhileVisible
 import com.sautidesk.designsystem.ConfirmDialog
 import com.sautidesk.designsystem.ErrorCard
@@ -151,8 +152,8 @@ private fun Details(appointment: Appointment, business: Business, onOpenCall: (S
     val zone = ZoneId.of(business.timezone)
     val links = LocalUriHandler.current
     SautiCard(Modifier.fillMaxWidth()) {
-        Text(statusName(appointment.status), color = statusColor(appointment.status), style = MaterialTheme.typography.labelMedium)
-        Text(appointment.customer.displayName, style = MaterialTheme.typography.titleLarge)
+        Badge(statusName(appointment.status), statusColor(appointment.status))
+        Text(appointment.customer.displayName, style = MaterialTheme.typography.headlineSmall)
         Fact("Day", dayName(appointment.startsAt.atZone(zone).toLocalDate(), LocalDate.now(zone)))
         Fact("Time", "${clockTime(appointment.startsAt, zone)} – ${clockTime(appointment.endsAt, zone)} (${zone.id})")
         Fact("Service", appointment.service.name)

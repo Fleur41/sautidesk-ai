@@ -73,8 +73,9 @@ If it still fails, the caller hears an apology. After two failures in a row the 
 
 ## Design
 
-Android, from `images/SautiDesk_AI_Android_UI_Reference.pdf`: midnight navy background, teal for main actions
-and live states, lime used sparingly, rounded cards. Bottom navigation: Home, Calls, Bookings,
+Android, from `images/SautiDesk_AI_Android_UI_Reference.pdf`: the same dark layout, in the
+colours and fonts of the web dashboard. Teal is for main actions, and lime is for live calls and an
+agent that is online. Set in `mobile/core/designsystem`. Bottom navigation: Home, Calls, Bookings,
 Settings.
 
 Web, from `images/SautiDesk_AI_React_Web_UI_Reference.pdf`: the same pages, with its own look:

@@ -6,10 +6,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,6 +32,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sautidesk.designsystem.BackHeader
 import com.sautidesk.designsystem.ErrorCard
 import com.sautidesk.designsystem.ErrorText
+import com.sautidesk.designsystem.HeroCard
 import com.sautidesk.designsystem.MutedText
 import com.sautidesk.designsystem.OpenArrow
 import com.sautidesk.designsystem.R
@@ -202,12 +206,11 @@ private fun LazyListScope.overview(
 ) {
     val agent = settings.agent
     item {
-        SautiCard(Modifier.fillMaxWidth(), SautiColors.TealDeep) {
-            Text("SAUTIDESK VOICE", style = MaterialTheme.typography.labelMedium)
-            Text(
-                if (agent.enabled) "Warm, helpful and ready to help." else "${agent.name} is switched off.",
-                style = MaterialTheme.typography.titleLarge,
-            )
+        HeroCard(
+            "SAUTIDESK VOICE",
+            if (agent.enabled) "Warm, helpful and ready to help." else "${agent.name} is switched off.",
+            moving = false,
+        ) {
             Text(
                 when {
                     !agent.enabled && agent.teamPhone == null -> "Callers hear that nobody can take the call."
@@ -215,7 +218,7 @@ private fun LazyListScope.overview(
                     settings.business.phoneNumber == null -> "●  Waiting for a phone number"
                     else -> "●  Active · ${languages(agent)}"
                 },
-                color = SautiColors.Teal,
+                color = SautiColors.Lime,
                 style = MaterialTheme.typography.labelMedium,
             )
             SwitchRow(
@@ -230,7 +233,9 @@ private fun LazyListScope.overview(
     items(Section.entries) { section ->
         SautiCard(Modifier.fillMaxWidth(), onClick = { onOpen(section) }) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(section.icon), null, tint = SautiColors.Teal)
+                Surface(shape = MaterialTheme.shapes.small, color = SautiColors.TealDeep, contentColor = SautiColors.Teal) {
+                    Icon(painterResource(section.icon), null, Modifier.padding(10.dp).size(22.dp))
+                }
                 Column(Modifier.weight(1f)) {
                     Text(section.title, style = MaterialTheme.typography.titleMedium)
                     MutedText(describe(section, settings))

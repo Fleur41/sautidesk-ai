@@ -228,7 +228,7 @@ private fun LiveCall(call: Call, canEnd: Boolean, onOpen: () -> Unit, onEnd: () 
         SautiCard(Modifier.fillMaxWidth()) {
             LiveBar(call)
             Text("Customer", Modifier.padding(top = 8.dp), color = SautiColors.Muted, style = MaterialTheme.typography.bodySmall)
-            Text(call.callerName, style = MaterialTheme.typography.titleLarge)
+            Text(call.callerName, style = MaterialTheme.typography.headlineSmall)
             if (call.callerName != call.fromNumber) MutedText(call.fromNumber)
             Text(
                 "AI receptionist · ${languageName(call.language)}",
