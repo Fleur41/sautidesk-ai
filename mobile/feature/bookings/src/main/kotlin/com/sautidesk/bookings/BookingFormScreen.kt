@@ -89,6 +89,19 @@ data class FormState(
     val canSave
         get() = (customer != null || addingCustomer && name.isNotBlank() && phone.length >= 5) &&
             (!canMove || service != null && time != null)
+
+    /** The next thing to fill in, so that a locked button explains itself. */
+    val nextStep: String?
+        get() = when {
+            customer == null && !addingCustomer -> "Choose a customer, or add a new one."
+            customer == null && name.isBlank() -> "Enter the customer's name."
+            customer == null && phone.length < 5 -> "Enter the customer's phone number."
+            !canMove || time != null -> null
+            service == null -> "Choose a service to see the free times."
+            times == null || error != null -> null
+            times.isEmpty() -> "Choose another day. This one has no free times."
+            else -> "Choose a time."
+        }
 }
 
 /** Changes the booking with this [id], or makes a new one, for [customerId] if that is known. */
@@ -304,6 +317,7 @@ fun BookingFormScreen(
             }
         }
         state.error?.let { item { ErrorText(it) } }
+        state.nextStep?.let { item { MutedText(it) } }
         item {
             PrimaryButton(
                 if (id == null) "Book appointment" else "Save changes",
