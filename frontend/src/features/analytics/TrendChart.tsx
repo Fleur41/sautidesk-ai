@@ -2,10 +2,11 @@ import { type KeyboardEvent, type PointerEvent, useState } from 'react'
 import { dayName } from '../../lib/days'
 import type { Analytics } from '../../lib/types'
 
-// Checked for colour-blind readers against white. The legend and the table also name each line.
+// Every call is either answered or missed, so the whole column is the total.
+// Checked for colour-blind readers against white. The legend and the table also name each part.
 const SERIES = [
-  { key: 'calls', label: 'Total calls', stroke: 'stroke-brand', fill: 'bg-brand' },
-  { key: 'answered', label: 'Answered', stroke: 'stroke-teal', fill: 'bg-teal' },
+  { key: 'answered', label: 'Answered', fill: 'bg-teal' },
+  { key: 'missed', label: 'Missed', fill: 'bg-missed' },
 ] as const
 
 /** Round steps for the axis, from 0 to at least `max`, in whole numbers. */
@@ -22,17 +23,17 @@ const shortDay = (day: string) => dayName(day, { day: 'numeric', month: 'short' 
 
 export function TrendChart({ days }: { days: Analytics['days'] }) {
   const [active, setActive] = useState<number | null>(null)
-  const ticks = axisTicks(Math.max(...days.flatMap((day) => SERIES.map(({ key }) => day[key]))))
+  const ticks = axisTicks(Math.max(...days.map((day) => day.calls)))
   const top = ticks.at(-1)!
   const last = days.length - 1
-  const x = (index: number) => (last ? (index / last) * 100 : 50)
+  const x = (index: number) => ((index + 0.5) / days.length) * 100
   const y = (value: number) => 100 - (value / top) * 100
   const shown = active === null ? undefined : days[active]
   const labels = [...new Set([0, 0.25, 0.5, 0.75, 1].map((part) => Math.round(part * last)))]
 
   const point = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
-    setActive(Math.min(last, Math.max(0, Math.round(((event.clientX - box.left) / box.width) * last))))
+    setActive(Math.min(last, Math.max(0, Math.floor(((event.clientX - box.left) / box.width) * days.length))))
   }
   const step = (event: KeyboardEvent) => {
     const move = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
@@ -46,7 +47,7 @@ export function TrendChart({ days }: { days: Analytics['days'] }) {
       <ul className="mb-4 flex gap-5 text-sm text-muted">
         {SERIES.map(({ key, label, fill }) => (
           <li key={key} className="flex items-center gap-2">
-            <span className={`h-0.5 w-4 rounded-full ${fill}`} aria-hidden /> {label}
+            <span className={`size-2.5 rounded-full ${fill}`} aria-hidden /> {label}
           </li>
         ))}
       </ul>
@@ -74,37 +75,29 @@ export function TrendChart({ days }: { days: Analytics['days'] }) {
             {ticks.map((tick) => (
               <span key={tick} className="absolute inset-x-0 h-px bg-line" style={{ top: `${y(tick)}%` }} />
             ))}
-            {active !== null && <span className="absolute inset-y-0 w-px bg-muted" style={{ left: `${x(active)}%` }} />}
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden>
-              {SERIES.map(({ key, stroke }) => (
-                <polyline
-                  key={key}
-                  points={days.map((day, index) => `${x(index)},${y(day[key])}`).join(' ')}
-                  className={`fill-none ${stroke}`}
-                  strokeWidth={2}
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                  vectorEffect="non-scaling-stroke"
-                />
+            <div className="absolute inset-0 flex" aria-hidden>
+              {days.map((day, index) => (
+                <span key={day.day} className={`flex min-w-0 flex-1 flex-col items-center justify-end gap-0.5 rounded-t-lg ${index === active ? 'bg-canvas' : ''}`}>
+                  {day.missed > 0 && <span className="w-3/5 max-w-6 rounded-t bg-missed" style={{ height: `${(day.missed / top) * 100}%` }} />}
+                  {day.answered > 0 && (
+                    <span className={`w-3/5 max-w-6 bg-teal ${day.missed ? '' : 'rounded-t'}`} style={{ height: `${(day.answered / top) * 100}%` }} />
+                  )}
+                </span>
               ))}
-            </svg>
-            {SERIES.map(({ key, fill }) => (
-              <span
-                key={key}
-                className={`absolute size-2.5 -translate-1/2 rounded-full ring-2 ring-white ${fill}`}
-                style={{ left: `${x(active ?? last)}%`, top: `${y((shown ?? days[last]!)[key])}%` }}
-              />
-            ))}
+            </div>
             {shown && (
               <div
                 role="status"
-                className={`pointer-events-none absolute top-0 z-10 min-w-32 rounded-lg border border-line bg-white p-3 text-xs shadow-lg ${x(active!) > 50 ? '-translate-x-[calc(100%+0.75rem)]' : 'translate-x-3'}`}
+                className={`pointer-events-none absolute top-0 z-10 min-w-32 rounded-xl border border-line bg-white p-3 text-xs shadow-lg ${x(active!) > 50 ? '-translate-x-[calc(100%+0.75rem)]' : 'translate-x-3'}`}
                 style={{ left: `${x(active!)}%` }}
               >
                 <p className="mb-1.5 whitespace-nowrap text-muted">{dayName(shown.day, { weekday: 'short', day: 'numeric', month: 'short' })}</p>
+                <p className="mb-1">
+                  <strong className="text-sm">{shown.calls}</strong> <span className="text-muted">Total calls</span>
+                </p>
                 {SERIES.map(({ key, label, fill }) => (
                   <p key={key} className="flex items-center gap-2">
-                    <span className={`h-0.5 w-3 rounded-full ${fill}`} aria-hidden />
+                    <span className={`size-2 rounded-full ${fill}`} aria-hidden />
                     <strong className="text-sm">{shown[key]}</strong> <span className="text-muted">{label}</span>
                   </p>
                 ))}

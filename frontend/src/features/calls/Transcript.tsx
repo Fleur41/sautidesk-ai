@@ -6,9 +6,9 @@ import { useBusiness } from '../../lib/queries'
 import type { CallMessage } from '../../lib/types'
 
 const SPEAKERS = {
-  caller: { name: 'Caller', icon: User, bubble: 'bg-slate-100' },
+  caller: { name: 'Caller', icon: User, bubble: 'bg-canvas' },
   agent: { name: 'SautiDesk AI', icon: AudioLines, bubble: 'bg-teal-50' },
-  staff: { name: 'Your team', icon: Headset, bubble: 'bg-blue-50' },
+  staff: { name: 'Your team', icon: Headset, bubble: 'bg-voice/35' },
 }
 
 export function Transcript({ messages, live = false }: { messages: CallMessage[]; live?: boolean }) {
@@ -45,11 +45,11 @@ export function Transcript({ messages, live = false }: { messages: CallMessage[]
           const { name, icon: Icon, bubble } = SPEAKERS[message.role]
           return (
             <li key={message.id} className={`flex items-end gap-2 ${message.role === 'caller' ? '' : 'flex-row-reverse'}`}>
-              <span className={`rounded-full p-2 ${bubble}`}>
+              <span className={`rounded-full p-2.5 ${bubble}`}>
                 <Icon className="size-4" aria-hidden />
               </span>
-              <div className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm ${bubble}`}>
-                <p className="text-xs font-semibold text-muted">{name}</p>
+              <div className={`max-w-[80%] rounded-2xl px-4 py-3 ${message.role === 'caller' ? 'rounded-bl-md' : 'rounded-br-md'} ${bubble}`}>
+                <p className="mb-0.5 text-xs font-semibold text-muted">{name}</p>
                 <p className="break-words whitespace-pre-wrap">{message.text}</p>
                 <p className="mt-1 text-xs text-muted">
                   {clockTime(message.created_at, business?.timezone)}

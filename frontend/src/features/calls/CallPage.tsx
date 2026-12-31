@@ -77,13 +77,13 @@ export default function CallPage() {
           </Card>
           {call.actions.length > 0 && (
             <Card>
-              <h2 className="mb-3 font-bold">What the agent did</h2>
+              <h2 className="mb-3 text-lg font-semibold">What the agent did</h2>
               <ActionList actions={call.actions} />
             </Card>
           )}
         </div>
         <Card>
-          <h2 className="mb-4 font-bold">Transcript</h2>
+          <h2 className="mb-4 text-lg font-semibold">Transcript</h2>
           <Transcript messages={call.messages} live={live} />
         </Card>
       </div>

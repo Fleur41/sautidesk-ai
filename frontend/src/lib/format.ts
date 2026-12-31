@@ -1,5 +1,7 @@
 import type { Call, Customer } from './types'
 
+export const initialsOf = (name = '') => name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('')
+
 export function duration(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds))
   const parts = [Math.floor(total / 60) % 60, total % 60]

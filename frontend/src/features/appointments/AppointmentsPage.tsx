@@ -75,10 +75,10 @@ function Appointments({ business }: { business: Business }) {
           <Plus className="size-4" aria-hidden /> New appointment
         </Button>
       </PageHeader>
-      <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-navy p-4 text-white lg:hidden">
+      <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl bg-night p-4 text-white lg:hidden">
         <p>
           <span className="block text-xs text-slate-300">Still to come this week</span>
-          <span className="text-lg font-bold">
+          <span className="font-display text-2xl font-medium">
             {dashboard ? `${dashboard.upcoming_this_week} ${dashboard.upcoming_this_week === 1 ? 'appointment' : 'appointments'}` : '…'}
           </span>
         </p>
@@ -100,7 +100,7 @@ function Appointments({ business }: { business: Business }) {
         <Card>
           {day ? (
             <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="font-bold">{dayName(day)}</h2>
+              <h2 className="text-lg font-semibold">{dayName(day)}</h2>
               <Button kind="secondary" onClick={() => change({ day: '' })}>
                 Show all
               </Button>
@@ -121,7 +121,7 @@ function Appointments({ business }: { business: Business }) {
               {byDay(data.items, business.timezone).map((group) => (
                 <section key={group.day} aria-label={dayName(group.day)} className="pb-4">
                   {!day && (
-                    <h2 className="text-sm font-bold">
+                    <h2 className="mt-2 text-lg font-semibold">
                       {group.day === today && 'Today · '}
                       {dayName(group.day)}
                     </h2>

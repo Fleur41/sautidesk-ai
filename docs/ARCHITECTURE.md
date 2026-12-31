@@ -77,9 +77,10 @@ Android, from `images/SautiDesk_AI_Android_UI_Reference.pdf`: midnight navy back
 and live states, lime used sparingly, rounded cards. Bottom navigation: Home, Calls, Bookings,
 Settings.
 
-Web, from `images/SautiDesk_AI_React_Web_UI_Reference.pdf`: navy sidebar, light workspace, teal
-highlights, blue main actions. Pages: Dashboard, Live Calls, Call History, Appointments, Customers,
-Agent Settings, Notifications, Analytics.
+Web, from `images/SautiDesk_AI_React_Web_UI_Reference.pdf`: the same pages, with its own look:
+midnight teal, white, serif headings and figures, and lime as a small accent. Colours and fonts are
+set in `frontend/src/index.css`, and the fonts are served with the site. Pages: Dashboard, Live Calls,
+Call History, Appointments, Customers, Agent Settings, Notifications, Analytics.
 
 Left out because Twilio ConversationRelay gives us text and not audio: muting, holding and voice
 preview. Instead of listening in, the team reads the live transcript and can type a line for the

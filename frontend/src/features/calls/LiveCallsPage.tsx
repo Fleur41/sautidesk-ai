@@ -108,30 +108,24 @@ function LiveCall({ call }: { call: Call }) {
     onSuccess: () => setEnding(false),
   })
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[18rem_1fr]">
-      <Card className="text-center">
-        <p className="flex items-center justify-between rounded-xl bg-teal-50 px-4 py-3 font-bold text-teal-dark lg:hidden">
-          Live call <Timer since={call.started_at} />
+    <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
+      <section className="rounded-3xl bg-night p-5 text-white sm:p-6">
+        <p className="flex items-center gap-2 text-sm text-slate-300">
+          <span className="size-2 rounded-full bg-voice" aria-hidden /> In progress
         </p>
-        <div className="mt-3 lg:hidden">
-          <Wave />
-        </div>
-        <span className="mx-auto grid size-24 place-items-center rounded-full border-4 border-teal text-teal max-lg:hidden">
-          <Phone className="size-9" aria-hidden />
-        </span>
-        <p className="mt-4 text-3xl font-bold max-lg:hidden">
+        <p className="mt-2 font-display text-6xl leading-none font-medium">
           <Timer since={call.started_at} />
         </p>
-        <p className="text-sm text-muted max-lg:hidden">In progress</p>
-        <dl className="my-5 grid gap-3 border-y border-line py-4 text-left text-sm max-lg:my-3 max-lg:grid-cols-2">
-          <div>
-            <dt className="text-muted">Caller</dt>
-            <dd className="font-semibold">{callerName(call)}</dd>
-            {call.customer?.name && <dd>{call.from_number}</dd>}
+        <Wave bars={34} className="mt-6 h-16 justify-between gap-1" />
+        <dl className="my-6 grid gap-4 border-y border-white/10 py-5 text-sm max-lg:grid-cols-2">
+          <div className="min-w-0">
+            <dt className="text-slate-300">Caller</dt>
+            <dd className="text-lg font-semibold break-words">{callerName(call)}</dd>
+            {call.customer?.name && <dd className="text-slate-300">{call.from_number}</dd>}
           </div>
           <div>
-            <dt className="text-muted">Language</dt>
-            <dd className="font-semibold">{LANGUAGES[call.language]}</dd>
+            <dt className="text-slate-300">Language</dt>
+            <dd className="text-lg font-semibold">{LANGUAGES[call.language]}</dd>
           </div>
         </dl>
         <div className="grid gap-3 max-lg:grid-cols-2">
@@ -142,7 +136,7 @@ function LiveCall({ call }: { call: Call }) {
             <PhoneOff className="size-4" aria-hidden /> End call
           </Button>
         </div>
-      </Card>
+      </section>
       <Card>
         <Tabs label="Show" tabs={VIEWS} current={view} onChange={setView} />
         {detail.isPending ? (

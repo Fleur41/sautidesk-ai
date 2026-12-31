@@ -17,7 +17,7 @@ export function ResetPasswordPage() {
   if (submit.isSuccess || !token) {
     return (
       <AuthLayout>
-        <h1 className="text-2xl font-bold">{token ? 'Password changed' : 'This link is not complete'}</h1>
+        <h1 className="text-4xl leading-tight font-semibold">{token ? 'Password changed' : 'This link is not complete'}</h1>
         <p role="status" className="py-4 text-sm text-slate-600">
           {token
             ? 'Every device was signed out. Sign in with your new password.'
@@ -32,7 +32,7 @@ export function ResetPasswordPage() {
   return (
     <AuthLayout>
       <form onSubmit={onSubmit} className="space-y-4">
-        <h1 className="pb-2 text-2xl font-bold">Choose a new password</h1>
+        <h1 className="pb-2 text-4xl leading-tight font-semibold">Choose a new password</h1>
         <Input
           label="New password"
           name="password"

@@ -9,9 +9,9 @@ const ICONS: Record<string, [LucideIcon, string]> = {
   missed_call: [PhoneMissed, 'bg-red-50 text-red-600'],
   escalation: [Hand, 'bg-amber-50 text-amber-700'],
   appointment_created: [CalendarCheck, 'bg-emerald-50 text-emerald-700'],
-  appointment_changed: [CalendarClock, 'bg-blue-50 text-blue-700'],
+  appointment_changed: [CalendarClock, 'bg-teal-50 text-teal-dark'],
   appointment_cancelled: [CalendarX, 'bg-slate-100 text-slate-600'],
-  appointment_reminder: [CalendarClock, 'bg-blue-50 text-blue-700'],
+  appointment_reminder: [CalendarClock, 'bg-teal-50 text-teal-dark'],
 }
 
 export function NotificationRow({ item }: { item: Notification }) {

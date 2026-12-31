@@ -1,6 +1,6 @@
 import { ChevronRight, User } from 'lucide-react'
 import { Link } from 'react-router'
-import { Badge, type Tone } from '../../components/ui'
+import { Avatar, Badge, type Tone } from '../../components/ui'
 import { clockTime, customerName, dateTime, words } from '../../lib/format'
 import { useBusiness } from '../../lib/queries'
 import type { Appointment, AppointmentStatus } from '../../lib/types'
@@ -21,15 +21,13 @@ export function AppointmentRow({ appointment, to, underDay = false }: { appointm
   const start = (underDay ? clockTime : dateTime)(appointment.starts_at, business?.timezone)
   return (
     <li>
-      <Link to={to} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-3 text-sm hover:bg-canvas">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-blue-50 text-brand">
-          <User className="size-5" aria-hidden />
-        </span>
+      <Link to={to} className="-mx-2 flex items-center gap-4 rounded-xl px-2 py-4 text-sm transition-colors hover:bg-canvas">
+        <Avatar name={appointment.customer.name} icon={User} />
         <span className="min-w-0 flex-1">
           <span className={`block font-semibold ${appointment.status === 'pending' ? 'text-amber-800' : 'text-teal-dark'}`}>
             {start} – {clockTime(appointment.ends_at, business?.timezone)}
           </span>
-          {underDay && <span className="block truncate font-semibold">{customerName(appointment.customer)}</span>}
+          {underDay && <span className="block truncate text-base font-semibold">{customerName(appointment.customer)}</span>}
           <span className="block truncate text-muted">{appointment.service.name}</span>
         </span>
         <StatusBadge status={appointment.status} />

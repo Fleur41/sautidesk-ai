@@ -17,7 +17,7 @@ function Results<T>({ title, path, icon, q, row }: { title: string; path: 'custo
   return (
     <Card>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-bold">{title}</h2>
+        <h2 className="text-lg font-semibold">{title}</h2>
         {data && data.total > SHOWN && (
           <Link to={`/${path}?${new URLSearchParams({ q })}`} className="text-sm font-semibold text-brand">
             See all {data.total}

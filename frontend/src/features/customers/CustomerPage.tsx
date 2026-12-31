@@ -37,7 +37,7 @@ function History<T extends { id: string }>({
   })
   return (
     <Card>
-      <h2 className="mb-1 font-bold">{title}</h2>
+      <h2 className="mb-1 text-lg font-semibold">{title}</h2>
       {isPending ? (
         <Loading />
       ) : isError ? (

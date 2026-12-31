@@ -37,7 +37,7 @@ export function AuthPage() {
   return (
     <AuthLayout>
       <form onSubmit={onSubmit} className="space-y-4">
-        <h1 className="pb-2 text-2xl font-bold">{TEXT[mode].title}</h1>
+        <h1 className="pb-2 text-4xl leading-tight font-semibold">{TEXT[mode].title}</h1>
         {mode === 'forgot' && (
           <p className="text-sm text-slate-600">We will email you a link to choose a new one.</p>
         )}

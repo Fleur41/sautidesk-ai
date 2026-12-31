@@ -3,16 +3,19 @@ import { Bell, Bot, CalendarDays, ChartLine, History, House, LayoutDashboard, Lo
 import { type SubmitEvent, Suspense, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../lib/api'
+import { initialsOf } from '../lib/format'
 import { useLiveUpdates } from '../lib/live'
 import { useBusiness, useUser } from '../lib/queries'
 import { inputStyle, Loading } from './ui'
 
-const NAV = [
+const FRONT_DESK = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/live', label: 'Live Calls', icon: PhoneCall },
   { to: '/calls', label: 'Call History', icon: History },
   { to: '/appointments', label: 'Appointments', icon: CalendarDays },
   { to: '/customers', label: 'Customers', icon: Users },
+]
+const MANAGE = [
   { to: '/analytics', label: 'Analytics', icon: ChartLine },
   { to: '/settings', label: 'Agent Settings', icon: Bot },
   { to: '/notifications', label: 'Notifications', icon: Bell },
@@ -31,7 +34,7 @@ function BottomBar() {
   return (
     <nav
       aria-label="Shortcuts"
-      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 mx-auto grid max-w-md grid-cols-4 rounded-2xl bg-navy p-1.5 shadow-lg lg:hidden"
+      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 mx-auto grid max-w-md grid-cols-4 rounded-2xl bg-night p-1.5 shadow-lg lg:hidden"
     >
       {SHORTCUTS.map(({ to, label, icon: Icon, also }) => {
         const active = pathname === to || (also !== undefined && pathname.startsWith(also))
@@ -40,7 +43,7 @@ function BottomBar() {
             key={to}
             to={to}
             aria-current={active ? 'page' : undefined}
-            className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold ${active ? 'bg-navy-soft text-teal-300' : 'text-slate-300'}`}
+            className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-xs font-semibold ${active ? 'bg-night-soft text-voice' : 'text-slate-300'}`}
           >
             <Icon className="size-5" aria-hidden /> {label}
           </Link>
@@ -52,16 +55,14 @@ function BottomBar() {
 
 function Logo() {
   return (
-    <span className="flex items-center gap-2.5 text-lg font-bold text-white">
+    <span className="flex items-center gap-3 font-display text-xl font-semibold text-white">
       <img src="/logo.svg" alt="" className="size-8" />
       <span>
-        SautiDesk <span className="text-teal-300">AI</span>
+        SautiDesk <span className="text-voice">AI</span>
       </span>
     </span>
   )
 }
-
-const initialsOf = (name = '') => name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('')
 
 /** Looks through customers and calls. */
 function SearchForm() {
@@ -77,17 +78,37 @@ function SearchForm() {
   }
   return (
     <form role="search" aria-label="Everything" onSubmit={submit} className="relative min-w-0 max-w-xl flex-1">
-      <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+      <Search className="absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted" aria-hidden />
       <input
         type="search"
         aria-label="Search customers and calls"
         placeholder="Search customers and calls"
-        className={`${inputStyle} pl-9`}
+        className={`${inputStyle} rounded-full! pl-10`}
         maxLength={100}
         value={text}
         onChange={(event) => setText(event.target.value)}
       />
     </form>
+  )
+}
+
+function MenuGroup({ title, pages }: { title: string; pages: typeof FRONT_DESK }) {
+  return (
+    <div className="mb-6 space-y-0.5">
+      <p className="px-3 pb-1.5 text-xs text-slate-400">{title}</p>
+      {pages.map(({ to, label, icon: Icon }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={to === '/'}
+          className={({ isActive }) =>
+            `flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${isActive ? 'bg-night-soft text-white [&>svg]:text-voice' : 'text-slate-300 hover:bg-night-soft/60 hover:text-white'}`
+          }
+        >
+          <Icon className="size-4.5" aria-hidden /> {label}
+        </NavLink>
+      ))}
+    </div>
   )
 }
 
@@ -102,7 +123,7 @@ function UserPanel() {
   return (
     <div className="border-t border-white/10 p-4">
       <div className="flex items-center gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-xs font-bold text-navy uppercase">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-voice text-xs font-bold text-night uppercase">
           {initialsOf(user?.full_name)}
         </span>
         <div className="min-w-0 text-sm">
@@ -114,7 +135,7 @@ function UserPanel() {
       <button
         type="button"
         onClick={signOut}
-        className="mt-3 flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-sm text-slate-200 hover:bg-navy-soft"
+        className="mt-3 flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-sm text-slate-200 hover:bg-night-soft"
       >
         <LogOut className="size-4" aria-hidden /> Sign out on all devices
       </button>
@@ -136,39 +157,29 @@ export function Layout() {
   useEffect(() => setOpen(false), [pathname])
 
   return (
-    <div className="min-h-dvh lg:pl-60">
+    <div className="min-h-dvh lg:pl-64">
       <a href="#main" className="sr-only z-50 rounded bg-white p-3 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
         Skip to content
       </a>
-      {open && <div className="fixed inset-0 z-30 bg-navy/50 lg:hidden" onClick={() => setOpen(false)} aria-hidden />}
+      {open && <div className="fixed inset-0 z-30 bg-night/50 lg:hidden" onClick={() => setOpen(false)} aria-hidden />}
       <aside
         id="menu"
-        className={`fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-navy transition-transform lg:visible lg:translate-x-0 ${open ? '' : 'invisible -translate-x-full'}`}
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-night transition-transform lg:visible lg:translate-x-0 ${open ? '' : 'invisible -translate-x-full'}`}
       >
-        <div className="flex items-center justify-between p-5">
+        <div className="flex items-center justify-between p-5 pb-7">
           <Logo />
           <button type="button" className="p-1 text-white lg:hidden" onClick={() => setOpen(false)} aria-label="Close menu">
             <X className="size-5" />
           </button>
         </div>
-        <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto px-3">
-          {NAV.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              className={({ isActive }) =>
-                `flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium ${isActive ? 'bg-teal-dark text-white' : 'text-slate-200 hover:bg-navy-soft'}`
-              }
-            >
-              <Icon className="size-4.5" aria-hidden /> {label}
-            </NavLink>
-          ))}
+        <nav aria-label="Main" className="flex-1 overflow-y-auto px-3">
+          <MenuGroup title="Front desk" pages={FRONT_DESK} />
+          <MenuGroup title="Manage" pages={MANAGE} />
         </nav>
         <UserPanel />
       </aside>
 
-      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-white/95 px-4 backdrop-blur sm:px-8">
+      <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-canvas/90 px-4 backdrop-blur sm:px-8">
         <button
           type="button"
           className="-ml-1 p-2 lg:hidden"
@@ -186,7 +197,7 @@ export function Layout() {
         </span>
         <Link
           to="/notifications"
-          className="relative rounded-lg p-2 hover:bg-canvas"
+          className="relative rounded-full p-2 hover:bg-white"
           aria-label={count ? `Notifications, ${count} unread` : 'Notifications'}
         >
           <Bell className="size-5" aria-hidden />
@@ -196,7 +207,7 @@ export function Layout() {
             </span>
           )}
         </Link>
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand text-xs font-bold text-white uppercase max-sm:hidden" aria-hidden>
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-night text-xs font-bold text-white uppercase max-sm:hidden" aria-hidden>
           {initialsOf(user?.full_name)}
         </span>
       </header>

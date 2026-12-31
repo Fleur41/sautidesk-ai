@@ -26,7 +26,7 @@ async function countByDay(days: string[], timeZone: string) {
   return counts
 }
 
-const iconButton = 'grid size-10 place-items-center rounded-lg hover:bg-canvas'
+const iconButton = 'grid size-10 place-items-center rounded-full hover:bg-canvas'
 
 export function Calendar({ timeZone, selected, onSelect }: { timeZone: string; selected: string; onSelect: (day: string) => void }) {
   const today = dayOf(Date.now(), timeZone)
@@ -43,7 +43,7 @@ export function Calendar({ timeZone, selected, onSelect }: { timeZone: string; s
         <button type="button" className={iconButton} aria-label="Previous month" onClick={() => setMonth(addMonths(month, -1))}>
           <ChevronLeft className="size-5" aria-hidden />
         </button>
-        <h2 className="font-bold" aria-live="polite">
+        <h2 className="text-lg font-semibold" aria-live="polite">
           {dayName(`${month}-01`, { month: 'long', year: 'numeric' })}
         </h2>
         <button type="button" className={iconButton} aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))}>
@@ -67,8 +67,8 @@ export function Calendar({ timeZone, selected, onSelect }: { timeZone: string; s
               aria-current={day === today ? 'date' : undefined}
               aria-label={`${dayName(day)}, ${count === 1 ? '1 booking' : `${count} bookings`}`}
               onClick={() => onSelect(chosen ? '' : day)}
-              className={`flex h-13 flex-col items-center justify-center gap-0.5 rounded-lg text-sm ${
-                chosen ? 'bg-brand font-bold text-white' : 'hover:bg-canvas'
+              className={`flex h-13 flex-col items-center justify-center gap-0.5 rounded-xl text-sm transition-colors ${
+                chosen ? 'bg-night font-bold text-white' : 'hover:bg-canvas'
               } ${day === today && !chosen ? 'font-bold text-brand ring-1 ring-brand' : ''} ${
                 day.startsWith(month) || chosen ? '' : 'text-muted/70'
               }`}
@@ -76,7 +76,7 @@ export function Calendar({ timeZone, selected, onSelect }: { timeZone: string; s
               {Number(day.slice(8))}
               <span
                 className={`min-w-5 rounded-full px-1 text-[11px] leading-4 font-semibold ${
-                  count === 0 ? 'invisible' : chosen ? 'bg-white text-brand' : 'bg-teal-50 text-teal-dark'
+                  count === 0 ? 'invisible' : chosen ? 'bg-voice text-night' : 'bg-teal-50 text-teal-dark'
                 }`}
               >
                 {count}

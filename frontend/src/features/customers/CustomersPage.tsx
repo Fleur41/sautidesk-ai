@@ -1,8 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Plus, Users } from 'lucide-react'
+import { Plus, User, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Button, Card, EmptyState, ErrorState, inputStyle, Loading, PageHeader, Pagination, SearchBox } from '../../components/ui'
+import { Avatar, Button, Card, EmptyState, ErrorState, inputStyle, Loading, PageHeader, Pagination, SearchBox } from '../../components/ui'
 import { api } from '../../lib/api'
 import { useFilters } from '../../lib/filters'
 import { timeAgo } from '../../lib/format'
@@ -67,10 +67,15 @@ export default function CustomersPage() {
                   <tr key={customer.id} className="relative hover:bg-canvas">
                     <td className="py-3 pr-3">
                       {/* The link covers the row, so all of it can be clicked. */}
-                      <Link to={`/customers/${customer.id}`} className="font-semibold after:absolute after:inset-0">
-                        {customer.name || 'Unknown name'}
-                      </Link>
-                      <span className="block text-muted sm:hidden">{customer.phone}</span>
+                      <span className="flex items-center gap-3">
+                        <Avatar name={customer.name} icon={User} />
+                        <span>
+                          <Link to={`/customers/${customer.id}`} className="text-base font-semibold after:absolute after:inset-0">
+                            {customer.name || 'Unknown name'}
+                          </Link>
+                          <span className="block text-muted sm:hidden">{customer.phone}</span>
+                        </span>
+                      </span>
                     </td>
                     <td className="hidden py-3 pr-3 whitespace-nowrap sm:table-cell">{customer.phone}</td>
                     <td className="hidden max-w-60 truncate py-3 pr-3 lg:table-cell">{customer.email ?? '–'}</td>
@@ -79,7 +84,7 @@ export default function CustomersPage() {
                       {customer.last_call_at ? timeAgo(customer.last_call_at) : 'Never'}
                     </td>
                     <td className="hidden w-20 py-3 text-right sm:table-cell" aria-hidden>
-                      <span className="rounded-lg border border-line bg-white px-3 py-1.5 font-semibold text-brand">View</span>
+                      <span className="rounded-full border border-line bg-white px-4 py-1.5 font-semibold text-brand">View</span>
                     </td>
                   </tr>
                 ))}

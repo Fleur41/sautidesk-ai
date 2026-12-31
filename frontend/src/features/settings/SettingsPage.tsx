@@ -87,8 +87,8 @@ export default function SettingsPage() {
         </Link>
       ) : (
         <div className="lg:hidden">
-          <div className="rounded-2xl bg-teal-dark p-5 text-white">
-            <p className="text-lg font-bold">{agent.data.agent_name}</p>
+          <div className="rounded-3xl bg-night p-6 text-white">
+            <p className="font-display text-3xl font-medium">{agent.data.agent_name}</p>
             <p className="text-sm">
               {online ? 'Answering calls' : 'Not answering calls'} · {languages}
             </p>
@@ -114,7 +114,7 @@ export default function SettingsPage() {
         {/* Every tab stays mounted, so looking at another one does not lose what was typed. */}
         {Object.entries(tabs).map(([key, { label, content }]) => (
           <section key={key} hidden={key !== current} aria-label={label} className="max-w-2xl">
-            <h2 className="mb-4 text-lg font-bold">{label}</h2>
+            <h2 className="mb-5 text-2xl font-semibold">{label}</h2>
             <fieldset disabled={!canEdit}>{content}</fieldset>
           </section>
         ))}

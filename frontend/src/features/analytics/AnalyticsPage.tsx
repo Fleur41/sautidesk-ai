@@ -19,11 +19,13 @@ function change(now: number, before: number): string {
 
 function Tile({ label, value, note, tone = 'text-muted' }: { label: string; value: string | number; note: string; tone?: string }) {
   return (
-    <Card>
-      <p className="text-sm text-muted">{label}</p>
-      <p className="mt-1 text-3xl font-bold">{value}</p>
-      <p className={`mt-1 text-xs ${tone}`}>{note}</p>
-    </Card>
+    <div className="bg-white p-5 last:max-lg:col-span-2 sm:p-6">
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd>
+        <span className="block font-display text-4xl leading-tight font-medium sm:text-5xl">{value}</span>
+        <span className={`mt-1 block text-xs ${tone}`}>{note}</span>
+      </dd>
+    </div>
   )
 }
 
@@ -39,7 +41,7 @@ function Bars({ title, empty, rows }: { title: string; empty: string; rows: [str
   const most = Math.max(...ranked.map(([, count]) => count))
   return (
     <Card>
-      <h2 className="mb-4 font-bold">{title}</h2>
+      <h2 className="mb-4 text-lg font-semibold">{title}</h2>
       {ranked.length ? (
         <dl className="space-y-3 text-sm">
           {ranked.map(([label, count]) => (
@@ -47,7 +49,7 @@ function Bars({ title, empty, rows }: { title: string; empty: string; rows: [str
               <dt>{label}</dt>
               <dd className="mt-1 flex items-center gap-2">
                 <span className="flex-1">
-                  <span className="bar-end block h-3 bg-brand" style={{ width: `${(count / most) * 100}%` }} />
+                  <span className="bar-end block h-2.5 bg-teal" style={{ width: `${(count / most) * 100}%` }} />
                 </span>
                 <span className="w-8 text-right font-semibold tabular-nums">{count}</span>
               </dd>
@@ -65,21 +67,21 @@ function Results({ data }: { data: Analytics }) {
   const { calls } = data.totals
   return (
     <>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line lg:grid-cols-5">
         <CountTile label="Calls" name="calls" data={data} />
         <CountTile label="Answered" name="answered" data={data} />
         <CountTile label="Missed" name="missed" data={data} moreIsBad />
         <CountTile label="Bookings made" name="bookings" data={data} />
         <Tile label="Average call" value={duration(data.average_duration_seconds)} note="Minutes and seconds" />
-      </div>
-      <div className="mt-4 grid items-start gap-4 xl:grid-cols-[1fr_20rem]">
+      </dl>
+      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <Card className="min-w-0">
-          <h2 className="mb-3 font-bold">Call trends</h2>
+          <h2 className="mb-3 text-lg font-semibold">Call trends</h2>
           <TrendChart days={data.days} />
         </Card>
         <CallBreakdown totals={data.totals} />
       </div>
-      <div className="mt-4 grid items-start gap-4 md:grid-cols-2">
+      <div className="mt-5 grid gap-5 md:grid-cols-2">
         <Bars title="Top services" empty="No bookings in this period." rows={data.top_services.map((s) => [s.name, s.bookings])} />
         <Bars
           title="How calls ended"

@@ -10,15 +10,15 @@ export function CallBreakdown({ totals: { answered, missed } }: { totals: Totals
   const total = answered + missed
   const parts = [
     { label: 'Answered', count: answered, stroke: 'stroke-teal', fill: 'bg-teal', from: 0 },
-    { label: 'Missed', count: missed, stroke: 'stroke-red-600', fill: 'bg-red-600', from: answered },
+    { label: 'Missed', count: missed, stroke: 'stroke-missed', fill: 'bg-missed', from: answered },
   ]
   const gap = answered && missed ? GAP : 0
   return (
     <Card>
-      <h2 className="mb-4 font-bold">Call breakdown</h2>
+      <h2 className="mb-4 text-lg font-semibold">Call breakdown</h2>
       {total ? (
         <div className="flex flex-wrap items-center justify-center gap-6">
-          <div className="relative size-40">
+          <div className="relative size-48">
             <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden>
               {parts.map(({ label, count, stroke, from }) =>
                 count ? (
@@ -27,7 +27,7 @@ export function CallBreakdown({ totals: { answered, missed } }: { totals: Totals
                     cx={50}
                     cy={50}
                     r={RADIUS}
-                    strokeWidth={13}
+                    strokeWidth={9}
                     className={`fill-none ${stroke}`}
                     strokeDasharray={`${Math.max((count / total) * LENGTH - gap, 1)} ${LENGTH}`}
                     strokeDashoffset={(-from / total) * LENGTH}
@@ -36,7 +36,7 @@ export function CallBreakdown({ totals: { answered, missed } }: { totals: Totals
               )}
             </svg>
             <p className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-2xl font-bold">{Math.round((answered / total) * 100)}%</span>
+              <span className="font-display text-4xl font-medium">{Math.round((answered / total) * 100)}%</span>
               <span className="text-xs text-muted">answered</span>
             </p>
           </div>

@@ -1,6 +1,6 @@
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Phone, PhoneMissed } from 'lucide-react'
 import { Link } from 'react-router'
-import { Badge, type Tone } from '../../components/ui'
+import { Avatar, Badge, type Tone } from '../../components/ui'
 import { callerName, dateTime, duration, LANGUAGES, words } from '../../lib/format'
 import { useBusiness } from '../../lib/queries'
 import type { Call, CallStatus } from '../../lib/types'
@@ -35,10 +35,15 @@ export function CallRow({ call }: { call: Call }) {
   const { data: business } = useBusiness()
   return (
     <li>
-      <Link to={`/calls/${call.id}`} className="-mx-2 flex items-center gap-4 rounded-lg px-2 py-3 text-sm hover:bg-canvas">
+      <Link to={`/calls/${call.id}`} className="-mx-2 flex items-center gap-4 rounded-xl px-2 py-4 text-sm transition-colors hover:bg-canvas">
+        {call.status === 'missed' ? (
+          <Avatar icon={PhoneMissed} className="bg-red-50 text-red-700" />
+        ) : (
+          <Avatar name={call.customer?.name} icon={Phone} />
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="font-semibold">{callerName(call)}</span>
+            <span className="text-base font-semibold">{callerName(call)}</span>
             <CallBadges call={call} />
           </div>
           {call.summary && <p className="mt-1 line-clamp-2 text-muted">{call.summary}</p>}

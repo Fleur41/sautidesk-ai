@@ -1,39 +1,76 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowDown, ArrowRight, ArrowUp, CalendarDays, Check, History, Lightbulb, Phone, PhoneMissed, Plus, Sparkles, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, History, Lightbulb, Phone, Plus, Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
 import { Badge, buttonStyle, Card, EmptyState, ErrorState, Loading, PageHeader } from '../../components/ui'
 import { Wave } from '../../components/Wave'
 import { api } from '../../lib/api'
 import { callerName } from '../../lib/format'
 import { useAgent, useCall, useDashboard, useUser } from '../../lib/queries'
-import type { Agent, Call, Metric, Notification, Page } from '../../lib/types'
+import type { Agent, Call, Dashboard, Metric, Notification, Page } from '../../lib/types'
 import { CallRow } from '../calls/CallRow'
 import { NotificationRow } from '../notifications/NotificationRow'
 
-function MetricCard({ label, metric, icon: Icon, colour, moreIsBad = false }: { label: string; metric: Metric; icon: LucideIcon; colour: string; moreIsBad?: boolean }) {
+function Figure({ label, metric, moreIsBad = false }: { label: string; metric: Metric; moreIsBad?: boolean }) {
   const change = metric.today - metric.yesterday
   const good = change > 0 !== moreIsBad
   const Arrow = change > 0 ? ArrowUp : ArrowDown
   return (
-    <Card className="flex gap-4 max-sm:flex-col max-sm:gap-2 max-sm:p-4! sm:items-center">
-      <span className={`self-start rounded-full p-3 max-sm:p-2 sm:self-center ${colour}`}>
-        <Icon className="size-5" aria-hidden />
-      </span>
-      <div>
-        <p className="text-sm text-muted">{label}</p>
-        <p className="text-2xl font-bold tabular-nums">{metric.today}</p>
-        <p className={`flex items-center gap-1 text-xs ${change === 0 ? 'text-muted' : good ? 'text-emerald-700' : 'text-red-700'}`}>
+    <div className="bg-night px-5 py-4 sm:px-8 sm:py-6">
+      <dt className="text-sm text-slate-300">{label}</dt>
+      <dd>
+        <span className="block font-display text-4xl leading-tight font-medium tabular-nums sm:text-5xl">{metric.today}</span>
+        <span className={`mt-1 flex items-center gap-1 text-xs ${change === 0 ? 'text-slate-400' : good ? 'text-voice' : 'text-red-300'}`}>
           {change === 0 ? (
             'Same as yesterday'
           ) : (
             <>
-              <Arrow className="size-3" aria-hidden />
+              <Arrow className="size-3 shrink-0" aria-hidden />
               {Math.abs(change)} {change > 0 ? 'more' : 'fewer'} than yesterday
             </>
           )}
-        </p>
+        </span>
+      </dd>
+    </div>
+  )
+}
+
+/** The agent and today's figures: what the owner opens this page to see. */
+function FrontDesk({ data, agent }: { data: Dashboard; agent?: Agent }) {
+  const live = data.live_calls.length
+  return (
+    <section className="overflow-hidden rounded-3xl bg-night text-white">
+      <div className="grid items-center gap-x-10 gap-y-6 p-5 pt-7 sm:p-8 lg:grid-cols-[auto_minmax(0,1fr)] lg:py-11">
+        <div>
+          <p className="flex items-center gap-2 text-sm text-slate-300">
+            <span className={`size-2 rounded-full ${data.agent_online ? 'bg-voice' : 'bg-slate-500'}`} aria-hidden />
+            {live === 1 ? '1 live call' : `${live} live calls`}
+          </p>
+          <h2 className="mt-2 text-4xl leading-none font-medium sm:text-6xl">
+            {data.agent_name} is {data.agent_online ? 'online' : 'offline'}
+          </h2>
+          <p className="mt-4 max-w-sm text-slate-300">
+            {data.agent_online
+              ? `Ready to answer calls${agent ? ` in ${agent.kiswahili_enabled ? 'English and Kiswahili' : 'English'}` : ''}.`
+              : 'Callers will not reach the agent. It is switched off, or no phone number is linked yet.'}
+          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <Link to="/live" className={buttonStyle('voice')}>
+              View live calls <ArrowRight className="size-4" aria-hidden />
+            </Link>
+            <p className="text-sm text-slate-300">
+              <strong className="text-white tabular-nums">{data.upcoming_this_week}</strong> bookings still to come this week
+            </p>
+          </div>
+        </div>
+        {data.agent_online && <Wave bars={56} className="h-20 justify-between gap-1 max-sm:hidden lg:h-44" />}
       </div>
-    </Card>
+      <dl className="grid grid-cols-2 gap-px border-t border-white/10 bg-white/10 xl:grid-cols-4">
+        <Figure label="Total calls" metric={data.total_calls} />
+        <Figure label="Answered" metric={data.answered_calls} />
+        <Figure label="Missed" metric={data.missed_calls} moreIsBad />
+        <Figure label="Bookings made" metric={data.bookings_made} />
+      </dl>
+    </section>
   )
 }
 
@@ -67,8 +104,8 @@ function QuickActions() {
   return (
     <nav aria-label="Quick actions" className="mt-4 grid grid-cols-3 gap-3 lg:hidden">
       {QUICK_ACTIONS.map(({ to, label, icon: Icon }) => (
-        <Link key={to} to={to} className="flex flex-col gap-3 rounded-2xl bg-navy p-4 text-sm font-semibold text-white">
-          <Icon className="size-5 text-teal-300" aria-hidden /> {label}
+        <Link key={to} to={to} className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-4 text-sm font-semibold">
+          <Icon className="size-5 text-teal-dark" aria-hidden /> {label}
         </Link>
       ))}
     </nav>
@@ -85,13 +122,13 @@ function tipFor(agent: Agent) {
 function SmartTip({ agent }: { agent: Agent }) {
   const tip = tipFor(agent)
   return tip ? (
-    <aside aria-label="Smart tip" className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl bg-navy p-5 text-white">
-      <Lightbulb className="size-6 shrink-0 text-amber-300" aria-hidden />
+    <aside aria-label="Smart tip" className="mt-5 flex flex-wrap items-center gap-4 rounded-2xl bg-teal-50 p-5 sm:px-6">
+      <Lightbulb className="size-6 shrink-0 text-teal-dark" aria-hidden />
       <div className="min-w-48 flex-1">
-        <p className="font-bold">Smart tip</p>
-        <p className="text-sm text-slate-200">{tip.text}</p>
+        <p className="font-semibold">Smart tip</p>
+        <p className="text-sm text-muted">{tip.text}</p>
       </div>
-      <Link to={`/settings?tab=${tip.tab}`} className={buttonStyle()}>
+      <Link to={`/settings?tab=${tip.tab}`} className={buttonStyle('secondary')}>
         Set up <ArrowRight className="size-4" aria-hidden />
       </Link>
     </aside>
@@ -109,56 +146,46 @@ export default function DashboardPage() {
   if (dashboard.isPending) return <Loading />
   if (dashboard.isError) return <ErrorState error={dashboard.error} retry={dashboard.refetch} />
   const data = dashboard.data
-  const live = data.live_calls.length
 
   return (
     <>
-      <PageHeader
-        title="Dashboard"
-        subtitle={`Welcome back${user ? `, ${user.full_name.split(' ')[0]}` : ''}. Here's what's happening today.`}
-      />
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <MetricCard label="Total calls" metric={data.total_calls} icon={Phone} colour="bg-blue-50 text-blue-700" />
-        <MetricCard label="Answered" metric={data.answered_calls} icon={Check} colour="bg-emerald-50 text-emerald-700" />
-        <MetricCard label="Missed" metric={data.missed_calls} icon={PhoneMissed} colour="bg-red-50 text-red-600" moreIsBad />
-        <MetricCard label="Bookings made" metric={data.bookings_made} icon={CalendarDays} colour="bg-violet-50 text-violet-700" />
-      </div>
+      <PageHeader title={`Welcome back${user ? `, ${user.full_name.split(' ')[0]}` : ''}`} subtitle="Here's what's happening today." />
+      <FrontDesk data={data} agent={agent} />
 
-      {live > 0 && (
-        <ul aria-label="Live now" className={`mt-4 grid gap-3 ${live > 1 ? 'lg:grid-cols-2' : ''}`}>
+      {data.live_calls.length > 0 && (
+        <ul aria-label="Live now" className={`mt-5 grid gap-3 ${data.live_calls.length > 1 ? 'lg:grid-cols-2' : ''}`}>
           {data.live_calls.map((call) => (
             <LiveCall key={call.id} call={call} />
           ))}
         </ul>
       )}
       <QuickActions />
+      {/* Only the owner can change the settings. */}
+      {agent && user?.role === 'owner' && <SmartTip agent={agent} />}
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-5">
-        <Card className={`flex flex-col lg:col-span-3 ${data.agent_online ? 'border-teal/30! bg-teal-50!' : ''}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">
-              {data.agent_name} is {data.agent_online ? 'online' : 'offline'}
-            </h2>
-            <Badge tone={live ? 'good' : 'plain'}>{live === 1 ? '1 live call' : `${live} live calls`}</Badge>
-          </div>
-          <p className="mt-1 text-sm text-muted">
-            {data.agent_online
-              ? `Ready to answer calls${agent ? ` in ${agent.kiswahili_enabled ? 'English and Kiswahili' : 'English'}` : ''}.`
-              : 'Callers will not reach the agent. It is switched off, or no phone number is linked yet.'}
-          </p>
-          {data.agent_online && <Wave />}
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm">
-              <strong className="tabular-nums">{data.upcoming_this_week}</strong> bookings still to come this week
-            </p>
-            <Link to="/live" className={buttonStyle()}>
-              View live calls <ArrowRight className="size-4" aria-hidden />
+      <div className="mt-5 grid items-start gap-5 xl:grid-cols-5">
+        <Card className="min-w-0 xl:col-span-3">
+          <div className="mb-2 flex items-baseline justify-between">
+            <h2 className="text-xl font-semibold">Recent calls</h2>
+            <Link to="/calls" className="text-sm font-semibold text-brand">
+              See all
             </Link>
           </div>
+          {data.recent_calls.length ? (
+            <ul className="divide-y divide-line">
+              {data.recent_calls.map((call) => (
+                <CallRow key={call.id} call={call} />
+              ))}
+            </ul>
+          ) : (
+            <EmptyState icon={Phone} title="No calls yet">
+              Finished calls appear here with a short summary.
+            </EmptyState>
+          )}
         </Card>
-        <Card className="lg:col-span-2">
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold">Recent activity</h2>
+        <Card className="min-w-0 xl:col-span-2">
+          <div className="mb-2 flex items-baseline justify-between">
+            <h2 className="text-xl font-semibold">Recent activity</h2>
             <Link to="/notifications" className="text-sm font-semibold text-brand">
               See all
             </Link>
@@ -178,29 +205,6 @@ export default function DashboardPage() {
           )}
         </Card>
       </div>
-
-      {/* Only the owner can change the settings. */}
-      {agent && user?.role === 'owner' && <SmartTip agent={agent} />}
-
-      <Card className="mt-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-bold">Recent calls</h2>
-          <Link to="/calls" className="text-sm font-semibold text-brand">
-            See all
-          </Link>
-        </div>
-        {data.recent_calls.length ? (
-          <ul className="divide-y divide-line">
-            {data.recent_calls.map((call) => (
-              <CallRow key={call.id} call={call} />
-            ))}
-          </ul>
-        ) : (
-          <EmptyState icon={Phone} title="No calls yet">
-            Finished calls appear here with a short summary.
-          </EmptyState>
-        )}
-      </Card>
     </>
   )
 }
