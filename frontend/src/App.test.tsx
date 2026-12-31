@@ -69,6 +69,7 @@ beforeEach(() => {
   refusals = []
   localStorage.clear()
   vi.stubGlobal('WebSocket', QuietSocket)
+  vi.stubGlobal('scrollTo', vi.fn())
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     const path = new URL(url).pathname.replace('/api/v1', '')
     if (path === '/auth/login') {
@@ -119,6 +120,21 @@ test('a call shows its transcript, and an unknown one says so', async () => {
   cleanup()
   open('/calls/nope')
   expect(await screen.findByText('Not found')).toBeTruthy()
+})
+
+test('a new page starts at the top, and a filter leaves the page where it is', async () => {
+  const user = userEvent.setup()
+  session.write({ access_token: 'a', refresh_token: 'r' })
+  open('/customers')
+  await screen.findByText('No customers yet')
+  expect(window.scrollTo).not.toHaveBeenCalled()
+  const menu = within(screen.getByRole('navigation', { name: 'Main' }))
+  await user.click(menu.getByRole('link', { name: 'Call History' }))
+  await screen.findByText('Asked about prices.')
+  expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[0, 0]])
+  await user.selectOptions(screen.getAllByRole('combobox')[0]!, 'completed')
+  await screen.findByText('Asked about prices.')
+  expect(window.scrollTo).toHaveBeenCalledTimes(1)
 })
 
 test('booking for a new customer adds them first', async () => {

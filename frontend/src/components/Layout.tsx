@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, Bot, CalendarDays, ChartLine, History, House, LayoutDashboard, LogOut, Menu, PhoneCall, Search, Users, X } from 'lucide-react'
 import { type SubmitEvent, Suspense, useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router'
 import { api } from '../lib/api'
 import { initialsOf } from '../lib/format'
 import { useLiveUpdates } from '../lib/live'
@@ -155,6 +155,13 @@ export function Layout() {
   const count = unread?.unread ?? 0
 
   useEffect(() => setOpen(false), [pathname])
+
+  // A new page starts at the top. Back and forward ("POP") are left to the browser, which returns to the old place.
+  const arrivedBy = useNavigationType()
+  useEffect(() => {
+    if (arrivedBy !== 'POP') window.scrollTo(0, 0)
+    // Only a change of page counts: filters and tabs change the address too.
+  }, [pathname])
 
   return (
     <div className="min-h-dvh lg:pl-64">
