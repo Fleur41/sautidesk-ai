@@ -113,6 +113,19 @@ test('signing in opens the page that was asked for', async () => {
   expect(screen.getByRole('link', { name: 'Notifications, 3 unread' })).toBeTruthy()
 })
 
+test('the eye shows and hides the password without signing in', async () => {
+  const user = userEvent.setup()
+  open('/')
+  const password = screen.getByLabelText<HTMLInputElement>('Password')
+  await user.type(password, 'correct horse')
+  expect(password.type).toBe('password')
+  await user.click(screen.getByRole('button', { name: 'Show password' }))
+  expect([password.type, password.value]).toEqual(['text', 'correct horse'])
+  await user.click(screen.getByRole('button', { name: 'Hide password' }))
+  expect(password.type).toBe('password')
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
 test('a call shows its transcript, and an unknown one says so', async () => {
   session.write({ access_token: 'a', refresh_token: 'r' })
   open('/calls/c1')

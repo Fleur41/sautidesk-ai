@@ -3,7 +3,7 @@ import type { SubmitEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Button, FormError } from '../../components/ui'
 import { api } from '../../lib/api'
-import { AuthLayout, Input, linkStyle } from './AuthLayout'
+import { AuthLayout, linkStyle, PasswordInput } from './AuthLayout'
 
 /** Opened from the link in the email. What follows "#" in the address is the token. */
 export function ResetPasswordPage() {
@@ -33,13 +33,10 @@ export function ResetPasswordPage() {
     <AuthLayout>
       <form onSubmit={onSubmit} className="space-y-4">
         <h1 className="pb-2 text-4xl leading-tight font-semibold">Choose a new password</h1>
-        <Input
+        <PasswordInput
           label="New password"
-          name="password"
-          type="password"
           autoComplete="new-password"
           minLength={8}
-          maxLength={128}
           hint="At least 8 characters."
         />
         <FormError error={submit.error} />

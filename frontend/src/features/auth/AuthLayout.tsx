@@ -1,4 +1,5 @@
-import type { ComponentProps, ReactNode } from 'react'
+import { Eye, EyeClosed } from 'lucide-react'
+import { type ComponentProps, type ReactNode, useId, useState } from 'react'
 import { Field, inputStyle } from '../../components/ui'
 import { Wave } from '../../components/Wave'
 
@@ -12,6 +13,48 @@ export function Input({ label, hint, ...props }: ComponentProps<'input'> & { lab
     <Field label={label} hint={hint}>
       <input className={inputStyle} required {...props} />
     </Field>
+  )
+}
+
+/** A password box with an eye: closed while the password is hidden, open while it can be read. */
+export function PasswordInput({ label, hint, ...props }: Omit<ComponentProps<'input'>, 'type'> & { label: string; hint?: string }) {
+  const id = useId()
+  const [visible, setVisible] = useState(false)
+  const Icon = visible ? Eye : EyeClosed
+  return (
+    <div className="text-sm">
+      <label htmlFor={id} className="mb-1.5 block font-medium">
+        {label}
+      </label>
+      <div className="relative">
+        {/* Edge adds an eye of its own, which would be a second one. */}
+        <input
+          id={id}
+          type={visible ? 'text' : 'password'}
+          name="password"
+          className={`${inputStyle} pr-11 [&::-ms-reveal]:hidden`}
+          aria-describedby={hint && `${id}-hint`}
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={128}
+          required
+          {...props}
+        />
+        <button
+          type="button"
+          aria-label={visible ? 'Hide password' : 'Show password'}
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-xl text-muted transition-colors hover:text-brand"
+          onClick={() => setVisible(!visible)}
+        >
+          <Icon className="size-5" aria-hidden />
+        </button>
+      </div>
+      {hint && (
+        <span id={`${id}-hint`} className="mt-1 block text-xs text-muted">
+          {hint}
+        </span>
+      )}
+    </div>
   )
 }
 

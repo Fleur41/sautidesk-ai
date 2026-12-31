@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { type SubmitEvent, useState } from 'react'
 import { Button, FormError } from '../../components/ui'
 import { api } from '../../lib/api'
-import { AuthLayout, Input, linkStyle } from './AuthLayout'
+import { AuthLayout, Input, linkStyle, PasswordInput } from './AuthLayout'
 
 type Mode = 'sign-in' | 'create' | 'forgot'
 
@@ -49,13 +49,10 @@ export function AuthPage() {
         )}
         <Input label="Email" name="email" type="email" autoComplete="email" />
         {mode !== 'forgot' && (
-          <Input
+          <PasswordInput
             label="Password"
-            name="password"
-            type="password"
             autoComplete={creating ? 'new-password' : 'current-password'}
             minLength={creating ? 8 : undefined}
-            maxLength={128}
             hint={creating ? 'At least 8 characters.' : undefined}
           />
         )}
